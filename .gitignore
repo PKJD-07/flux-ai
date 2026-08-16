@@ -219,3 +219,6 @@ __marimo__/
 
 # Backend uploads
 backend/uploads/
+
+# Frontend Vite env (only non-secret VITE_ vars, safe to commit)
+!frontend/.env
