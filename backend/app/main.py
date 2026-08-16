@@ -1,7 +1,7 @@
 from contextlib import asynccontextmanager
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
-from app.api import categories, transactions, budgets, dashboard, import_export, receipts
+from app.api import categories, transactions, budgets, dashboard, import_export, receipts, ai
 from app.tasks.recurring_generator import scheduler, start_scheduler
 
 
@@ -27,6 +27,7 @@ app.include_router(budgets.router, prefix="/api/v1")
 app.include_router(dashboard.router, prefix="/api/v1")
 app.include_router(import_export.router, prefix="/api/v1")
 app.include_router(receipts.router, prefix="/api/v1")
+app.include_router(ai.router, prefix="/api/v1")
 
 
 @app.get("/health")

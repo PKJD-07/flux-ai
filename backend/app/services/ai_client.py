@@ -1,0 +1,198 @@
+import hashlib
+import json
+from datetime import datetime, timedelta
+from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from anthropic import Anthropic
+
+from app.config import get_settings
+from app.models.ai_cache import AIInsightCache
+from app.services.aggregation import (
+    get_monthly_summary,
+    get_spending_by_category,
+    get_spending_by_top_category,
+)
+from app.services.budgets import compute_budget_progress
+
+
+def _cache_key(user_id: str, query_type: str, params: dict) -> tuple[str, str, str]:
+    h = hashlib.sha256(json.dumps(params, sort_keys=True).encode()).hexdigest()
+    return user_id, query_type, h
+
+
+async def get_cached_or_compute(
+    db: AsyncSession,
+    user_id: str,
+    query_type: str,
+    params: dict,
+    compute_fn,
+) -> str:
+    _, _, h = _cache_key(user_id, query_type, params)
+
+    row = (
+        await db.execute(
+            select(AIInsightCache).where(
+                AIInsightCache.user_id == user_id,
+                AIInsightCache.query_type == query_type,
+                AIInsightCache.query_hash == h,
+                AIInsightCache.expires_at > datetime.utcnow(),
+            )
+        )
+    ).scalar_one_or_none()
+
+    if row:
+        return row.response_text
+
+    text = await compute_fn()
+
+    cache = AIInsightCache(
+        user_id=user_id,
+        query_type=query_type,
+        query_hash=h,
+        response_text=text,
+        data_snapshot=params,
+        expires_at=datetime.utcnow() + timedelta(days=1),
+    )
+    db.add(cache)
+    await db.flush()
+
+    return text
+
+
+async def ask_flux(
+    db: AsyncSession,
+    user_id: str,
+    question: str,
+    month: int,
+    year: int,
+) -> str:
+    summary = await get_monthly_summary(db, user_id, month, year)
+    by_cat = await get_spending_by_category(db, user_id, month, year)
+
+    snapshot = {
+        "summary": {k: str(v) for k, v in summary.items()},
+        "by_category": [
+            {"category": r["category"], "total": str(r["total"])} for r in by_cat
+        ],
+    }
+
+    async def _call():
+        settings = get_settings()
+        if not settings.anthropic_api_key:
+            return "AI service not configured. Please set ANTHROPIC_API_KEY."
+
+        client = Anthropic(api_key=settings.anthropic_api_key)
+        resp = client.messages.create(
+            model="claude-opus-4-5",
+            max_tokens=512,
+            system=(
+                "You are Flux, a personal-finance assistant. "
+                "You receive PRE-COMPUTED numbers only. Never do arithmetic. "
+                "Phrase a concise natural-language answer."
+            ),
+            messages=[
+                {
+                    "role": "user",
+                    "content": f"Question: {question}\nComputed data (JSON): {json.dumps(snapshot)}",
+                }
+            ],
+        )
+        return resp.content[0].text
+
+    return await get_cached_or_compute(
+        db, user_id, "ask", {"q": question, "m": month, "y": year}, _call
+    )
+
+
+async def get_insights(
+    db: AsyncSession,
+    user_id: str,
+    month: int,
+    year: int,
+) -> list[dict]:
+    async def _compute():
+        insights = []
+
+        # 1. Spending insight - top category
+        by_cat = await get_spending_by_category(db, user_id, month, year)
+        if by_cat:
+            top = max(by_cat, key=lambda x: x["total"])
+            insights.append(
+                {
+                    "type": "spending",
+                    "title": f"Top spending: {top['category']}",
+                    "description": f"You spent {top['total']} on {top['category']} this month.",
+                    "data": {"category": top["category"], "amount": str(top["total"])},
+                }
+            )
+
+        # 2. Budget warning insight
+        budgets = await compute_budget_progress(db, user_id, month, year)
+        for b in budgets:
+            if b["status"] in ("warning", "over"):
+                spent_pct = (
+                    float(b["spent"]) / float(b["monthly_limit"]) * 100
+                    if b["monthly_limit"] > 0
+                    else 0
+                )
+                insights.append(
+                    {
+                        "type": "budget_warning",
+                        "title": f"Budget {'exceeded' if b['status'] == 'over' else 'near limit'}: {b['category_id']}",
+                        "description": f"You've spent {spent_pct:.0f}% of your {b['monthly_limit']} budget.",
+                        "data": {
+                            "category_id": b["category_id"],
+                            "spent": str(b["spent"]),
+                            "limit": str(b["monthly_limit"]),
+                            "status": b["status"],
+                        },
+                    }
+                )
+
+        # 3. Positive insight - savings rate
+        summary = await get_monthly_summary(db, user_id, month, year)
+        if summary["savings_rate"] > 0.2:
+            insights.append(
+                {
+                    "type": "positive",
+                    "title": "Great savings rate!",
+                    "description": f"You saved {summary['savings_rate'] * 100:.0f}% of your income this month.",
+                    "data": {
+                        "savings_rate": str(summary["savings_rate"]),
+                        "savings": str(summary["savings"]),
+                    },
+                }
+            )
+
+        # Now phrase each insight through Claude
+        settings = get_settings()
+        if not settings.anthropic_api_key:
+            return [
+                {**insight, "description": insight["description"]}
+                for insight in insights
+            ]
+
+        client = Anthropic(api_key=settings.anthropic_api_key)
+        phrased = []
+
+        for insight in insights:
+            resp = client.messages.create(
+                model="claude-opus-4-5",
+                max_tokens=256,
+                system=(
+                    "You are Flux, a personal-finance assistant. "
+                    "Rephrase this insight in a friendly, conversational tone. "
+                    "Keep it under 2 sentences."
+                ),
+                messages=[
+                    {"role": "user", "content": insight["description"]}
+                ],
+            )
+            phrased.append({**insight, "description": resp.content[0].text})
+
+        return phrased
+
+    return await get_cached_or_compute(
+        db, user_id, "insights", {"m": month, "y": year}, _compute
+    )
