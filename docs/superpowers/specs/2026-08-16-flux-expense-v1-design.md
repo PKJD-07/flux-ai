@@ -13,7 +13,7 @@ All tables include `user_id` (non-nullable FK to `users.id`), `created_at`, `upd
 ### 1.1 Tables
 
 ```sql
--- users (single row in V1, seeded by migration)
+-- users (single row in V1, seeded by migration with explicit ID)
 CREATE TABLE users (
     id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     email VARCHAR(255) UNIQUE NOT NULL,
@@ -21,6 +21,9 @@ CREATE TABLE users (
     created_at TIMESTAMPTZ DEFAULT NOW(),
     updated_at TIMESTAMPTZ DEFAULT NOW()
 );
+
+-- Seed migration must insert with explicit id = DEFAULT_USER_ID from .env
+-- INSERT INTO users (id, email, name) VALUES ('00000000-0000-0000-0000-000000000001', 'user@local', 'User');
 
 -- categories (default + custom, hierarchical)
 CREATE TABLE categories (
@@ -40,10 +43,9 @@ CREATE TABLE categories (
 CREATE TABLE transactions (
     id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     user_id UUID NOT NULL REFERENCES users(id),
-    amount DECIMAL(19,4) NOT NULL,
+    amount DECIMAL(19,4) NOT NULL CHECK (amount > 0),
     type VARCHAR(10) NOT NULL CHECK (type IN ('income','expense')),
     category_id UUID NOT NULL REFERENCES categories(id),
-    subcategory_id UUID REFERENCES categories(id),
     description VARCHAR(500),
     date DATE NOT NULL,
     payment_method VARCHAR(50),
@@ -51,7 +53,6 @@ CREATE TABLE transactions (
     is_recurring BOOLEAN DEFAULT FALSE,
     recurring_frequency VARCHAR(20),
     recurring_parent_id UUID REFERENCES transactions(id),
-    receipt_url VARCHAR(500),
     deleted_at TIMESTAMPTZ,
     created_at TIMESTAMPTZ DEFAULT NOW(),
     updated_at TIMESTAMPTZ DEFAULT NOW()
@@ -62,7 +63,7 @@ CREATE TABLE budgets (
     id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     user_id UUID NOT NULL REFERENCES users(id),
     category_id UUID NOT NULL REFERENCES categories(id),
-    monthly_limit DECIMAL(19,4) NOT NULL,
+    monthly_limit DECIMAL(19,4) NOT NULL CHECK (monthly_limit >= 0),
     month SMALLINT NOT NULL CHECK (month BETWEEN 1 AND 12),
     year SMALLINT NOT NULL CHECK (year BETWEEN 2000 AND 2100),
     deleted_at TIMESTAMPTZ,
@@ -118,6 +119,8 @@ Users can create custom top-level categories and subcategories under any parent.
 | Auth scaffolding | `user_id` on every table, constant resolver (Option A) | One function swap for real auth later |
 | Money storage | `DECIMAL(19,4)` + Python `decimal.Decimal` | 4dp buffer for percentage math; serialize as strings in JSON |
 | Category deletion | Soft-delete + budget cascade; no auto-restore | Past reports intact; budgets require deliberate restore |
+| Recurring template vs instance | Template: `recurring_parent_id IS NULL AND recurring_frequency IS NOT NULL`; Instance: `recurring_parent_id IS NOT NULL` | Single source of truth; no extra boolean column |
+| Default-category protection | Block deletion of seeded `is_default=true` categories; max subcategory depth = 2 (top-level + one child) | Prevents data loss and unbounded hierarchy |
 
 ---
 
@@ -254,6 +257,7 @@ All routes prefixed `/api/v1`. V1 auth = `get_current_user()` in `deps.py` retur
 | Method | Path | Description |
 |--------|------|-------------|
 | GET | `/transactions` | List with query: `date_from`, `date_to`, `category_id`, `type`, `amount_min`, `amount_max`, `payment_method`, `is_recurring`, `recurring_only` (templates only), `sort` (`date|amount|category`), `page`, `page_size` |
+| GET | `/transactions/recurring-series` | List all recurring templates (where `recurring_parent_id IS NULL AND recurring_frequency IS NOT NULL`) |
 | POST | `/transactions` | Create single transaction |
 | GET | `/transactions/{id}` | Get one |
 | PATCH | `/transactions/{id}?scope=this\|future` | Update; `scope=future` fans to all future generated occurrences of the series |
@@ -437,6 +441,19 @@ npm run dev
 - Multi-currency
 - Cloud receipt storage
 - Advanced CSV auto-detection (bank format parsing)
+
+---
+
+## 9.1 Explicit Service-Layer Rules (Not in DB Constraints)
+
+These are enforced in `services/categories.py` and `services/recurring.py` rather than DDL:
+
+- **Default-category protection:** `DELETE /categories/{id}` returns 400 if `is_default=true` on the target row.
+- **Subcategory depth limit:** Creating a category with `parent_category_id` whose parent is not null (depth ≥ 2) returns 400. Max hierarchy = top-level + one child level.
+- **Recurring template definition:** Used by `scope=future` and `recurring_only`:
+  - Template = `recurring_parent_id IS NULL AND recurring_frequency IS NOT NULL`
+  - Instance = `recurring_parent_id IS NOT NULL`
+  - The `is_recurring` boolean is derived (convenience index only), not authoritative.
 
 ---
 
