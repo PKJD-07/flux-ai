@@ -5,6 +5,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models.budget import Budget
 from app.models.transaction import Transaction
+from app.models.category import Category
 
 
 def _status(spent: Decimal, limit: Decimal) -> str:
@@ -49,15 +50,18 @@ async def compute_budget_progress(
         )
     ).all()
 
-    return [
-        {
+    result = []
+    for b, spent in budgets:
+        # Get category name
+        cat = await db.get(Category, b.category_id)
+        result.append({
             "category_id": b.category_id,
+            "category_name": cat.name if cat else b.category_id,
             "monthly_limit": b.monthly_limit,
             "spent": Decimal(str(spent or Decimal("0"))),
             "status": _status(Decimal(str(spent or Decimal("0"))), b.monthly_limit),
-        }
-        for b, spent in budgets
-    ]
+        })
+    return result
 
 
 async def upsert_budget(

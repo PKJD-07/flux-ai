@@ -33,6 +33,7 @@ export interface Budget {
 
 export interface BudgetProgress {
   category_id: string;
+  category_name?: string;
   monthly_limit: string;
   spent: string;
   status: 'on_track' | 'warning' | 'over';

@@ -41,6 +41,7 @@ class BudgetOut(BaseModel):
 
 class BudgetProgressOut(BaseModel):
     category_id: str
+    category_name: str
     monthly_limit: Decimal
     spent: Decimal
     status: str
