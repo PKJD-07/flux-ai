@@ -1,0 +1,173 @@
+import axios from 'axios';
+import type {
+  Transaction,
+  Category,
+  Budget,
+  BudgetProgress,
+  DashboardSummary,
+  SpendingByCategory,
+  SpendingTrend,
+  CompareMonths,
+  InsightCard,
+  AIAskRequest,
+  AIAskResponse,
+  RecurringSeries,
+  TransactionFilters,
+  PaginatedResponse,
+} from '../types';
+
+const api = axios.create({
+  baseURL: import.meta.env.VITE_API_BASE || '/api/v1',
+  headers: {
+    'Content-Type': 'application/json',
+  },
+});
+
+api.interceptors.response.use(
+  (response) => response,
+  (error) => {
+    console.error('API Error:', error.response?.data || error.message);
+    return Promise.reject(error);
+  }
+);
+
+export const transactionApi = {
+  list: (filters: TransactionFilters = {}) =>
+    api.get<PaginatedResponse<Transaction>>('/transactions', { params: filters }),
+
+  listRecurringSeries: () =>
+    api.get<RecurringSeries[]>('/transactions/recurring-series'),
+
+  get: (id: string) =>
+    api.get<Transaction>(`/transactions/${id}`),
+
+  create: (data: Omit<Transaction, 'id' | 'is_recurring' | 'recurring_frequency' | 'recurring_parent_id'> & {
+    is_recurring?: boolean;
+    recurring_frequency?: string;
+  }) =>
+    api.post<Transaction>('/transactions', data),
+
+  update: (id: string, data: Partial<Transaction>, scope: 'this' | 'future' = 'this') =>
+    api.patch<Transaction>(`/transactions/${id}`, data, { params: { scope } }),
+
+  delete: (id: string, scope: 'this' | 'future' = 'this') =>
+    api.delete(`/transactions/${id}`, { params: { scope } }),
+
+  restore: (id: string) =>
+    api.post<Transaction>(`/transactions/${id}/restore`),
+
+  listTrash: (filters: TransactionFilters = {}) =>
+    api.get<PaginatedResponse<Transaction>>('/transactions/trash', { params: filters }),
+};
+
+export const categoryApi = {
+  list: (includeDeleted = false) =>
+    api.get<Category[]>('/categories', { params: { include_deleted: includeDeleted } }),
+
+  create: (name: string, parent_id?: string) =>
+    api.post<Category>('/categories', { name, parent_id }),
+
+  update: (id: string, name: string, parent_id?: string) =>
+    api.patch<Category>(`/categories/${id}`, { name, parent_id }),
+
+  delete: (id: string) =>
+    api.delete(`/categories/${id}`),
+
+  restore: (id: string) =>
+    api.post<Category>(`/categories/${id}/restore`),
+};
+
+export const budgetApi = {
+  list: (month: number, year: number) =>
+    api.get<BudgetProgress[]>('/budgets', { params: { month, year } }),
+
+  get: (id: string) =>
+    api.get<Budget>(`/budgets/${id}`),
+
+  create: (data: { category_id: string; month: number; year: number; monthly_limit: string }) =>
+    api.post<Budget>('/budgets', data),
+
+  update: (id: string, monthly_limit: string) =>
+    api.patch<Budget>(`/budgets/${id}`, { monthly_limit }),
+
+  delete: (id: string) =>
+    api.delete(`/budgets/${id}`),
+
+  restore: (id: string) =>
+    api.post<Budget>(`/budgets/${id}/restore`),
+};
+
+export const dashboardApi = {
+  summary: (month: number, year: number) =>
+    api.get<DashboardSummary>('/dashboard/summary', { params: { month, year } }),
+
+  spendingByCategory: (month: number, year: number) =>
+    api.get<SpendingByCategory[]>('/dashboard/spending-by-category', { params: { month, year } }),
+
+  spendingTrend: (months = 12) =>
+    api.get<SpendingTrend[]>('/dashboard/spending-trend', { params: { months } }),
+
+  compare: (month1: number, year1: number, month2: number, year2: number) =>
+    api.get<CompareMonths>('/dashboard/compare', { params: { month1, year1, month2, year2 } }),
+
+  budgetProgress: (month: number, year: number) =>
+    api.get<BudgetProgress[]>('/dashboard/budget-progress', { params: { month, year } }),
+
+  spendingByTopCategory: (month: number, year: number) =>
+    api.get<SpendingByCategory[]>('/dashboard/spending-by-top-category', { params: { month, year } }),
+};
+
+export const aiApi = {
+  ask: (data: AIAskRequest) =>
+    api.post<AIAskResponse>('/ai/ask', data),
+
+  insights: (month: number, year: number) =>
+    api.get<InsightCard[]>('/ai/insights', { params: { month, year } }),
+};
+
+export const importExportApi = {
+  exportCsv: (filters: TransactionFilters = {}) =>
+    api.get('/import-export/export/csv', {
+      params: filters,
+      responseType: 'blob',
+    }),
+
+  previewImport: (file: File) => {
+    const formData = new FormData();
+    formData.append('file', file);
+    return api.post('/import-export/import/csv/preview', formData, {
+      headers: { 'Content-Type': 'multipart/form-data' },
+    });
+  },
+
+  confirmImport: (file: File, mapping: Record<string, string>) => {
+    const formData = new FormData();
+    formData.append('file', file);
+    formData.append('mapping', JSON.stringify(mapping));
+    return api.post('/import-export/import/csv/confirm', formData, {
+      headers: { 'Content-Type': 'multipart/form-data' },
+    });
+  },
+};
+
+export const receiptApi = {
+  upload: (transactionId: string, file: File) => {
+    const formData = new FormData();
+    formData.append('transaction_id', transactionId);
+    formData.append('file', file);
+    return api.post('/receipts', formData, {
+      headers: { 'Content-Type': 'multipart/form-data' },
+    });
+  },
+
+  get: (id: string) =>
+    api.get(`/receipts/${id}`, { responseType: 'blob' }),
+
+  listForTransaction: (transactionId: string) =>
+    api.get(`/receipts/transaction/${transactionId}`),
+
+  delete: (id: string) =>
+    api.delete(`/receipts/${id}`),
+};
+
+export default api;
