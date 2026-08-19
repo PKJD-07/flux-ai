@@ -1,29 +1,12 @@
 from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy.ext.asyncio import AsyncSession
-from pydantic import BaseModel
 
 from app.api.deps import get_current_user_id, get_db
+from app.schemas.ai import AIAskRequest, AIAskResponse
 from app.services.ai_client import ask_flux, get_insights
 
 
 router = APIRouter(prefix="/ai", tags=["ai"])
-
-
-class AIAskRequest(BaseModel):
-    question: str
-    context_month: int
-    context_year: int
-
-
-class AIAskResponse(BaseModel):
-    answer: str
-
-
-class InsightCard(BaseModel):
-    type: str  # spending, budget_warning, positive
-    title: str
-    description: str
-    data: dict
 
 
 @router.post("/ask", response_model=AIAskResponse)
@@ -41,7 +24,7 @@ async def ask_flux_endpoint(
         raise HTTPException(status_code=500, detail=str(e))
 
 
-@router.get("/insights", response_model=list[InsightCard])
+@router.get("/insights", response_model=list[dict])
 async def get_insights_endpoint(
     month: int = Query(..., ge=1, le=12),
     year: int = Query(..., ge=2000, le=2100),

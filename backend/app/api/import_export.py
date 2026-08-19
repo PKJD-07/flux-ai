@@ -25,12 +25,15 @@ async def export_csv(
     user_id: str = Depends(get_current_user_id),
     db: AsyncSession = Depends(get_db),
 ):
-    filters = TransactionFilters(
-        date_from=date_from and date.fromisoformat(date_from),
-        date_to=date_to and date.fromisoformat(date_to),
-        category_id=category_id,
-        type=type,
-    )
+    try:
+        filters = TransactionFilters(
+            date_from=date_from and date.fromisoformat(date_from),
+            date_to=date_to and date.fromisoformat(date_to),
+            category_id=category_id,
+            type=type,
+        )
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail=f"Invalid date format: {str(e)}")
 
     csv_text = await export_transactions_csv(db, user_id, filters)
 
@@ -47,7 +50,11 @@ async def import_preview(
     user_id: str = Depends(get_current_user_id),
     db: AsyncSession = Depends(get_db),
 ):
-    contents = (await file.read()).decode("utf-8")
+    try:
+        contents = (await file.read()).decode("utf-8")
+    except UnicodeDecodeError:
+        raise HTTPException(status_code=400, detail="File must be valid UTF-8")
+
     preview = await preview_csv(contents)
 
     # Add available categories for mapping UI
@@ -73,10 +80,18 @@ async def import_confirm(
     user_id: str = Depends(get_current_user_id),
     db: AsyncSession = Depends(get_db),
 ):
-    import json
-    mapping_dict = json.loads(mapping)
+    # Parse mapping JSON
+    try:
+        mapping_dict = json.loads(mapping)
+    except json.JSONDecodeError:
+        raise HTTPException(status_code=400, detail="Invalid mapping JSON")
 
-    contents = (await file.read()).decode("utf-8")
+    # Read and decode file
+    try:
+        contents = (await file.read()).decode("utf-8")
+    except UnicodeDecodeError:
+        raise HTTPException(status_code=400, detail="File must be valid UTF-8")
+
     parsed_rows = await parse_csv_rows(contents, mapping_dict)
 
     # Find default category "Other"
@@ -90,6 +105,9 @@ async def import_confirm(
         )
     ).scalar_one_or_none()
 
-    inserted = await import_csv(db, user_id, parsed_rows, default_cat.id if default_cat else None)
+    if not default_cat:
+        raise HTTPException(status_code=400, detail="Default category 'Other' not found")
+
+    inserted = await import_csv(db, user_id, parsed_rows, default_cat.id)
 
     return {"inserted": inserted, "total_parsed": len(parsed_rows)}

@@ -1,3 +1,5 @@
+from __future__ import annotations
+
 from pydantic import BaseModel
 
 
@@ -9,9 +11,3 @@ class AIAskRequest(BaseModel):
 
 class AIAskResponse(BaseModel):
     answer: str
-
-
-class InsightCard(BaseModel):
-    type: str  # spending | budget_warning | positive
-    title: str
-    message: str

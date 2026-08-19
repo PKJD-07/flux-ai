@@ -2,7 +2,7 @@ from app.schemas.transaction import TransactionCreate, TransactionUpdate, Transa
 from app.schemas.category import CategoryCreate, CategoryUpdate, CategoryOut
 from app.schemas.budget import BudgetCreate, BudgetUpdate, BudgetOut, BudgetProgress
 from app.schemas.receipt import ReceiptOut
-from app.schemas.ai import AIAskRequest, AIAskResponse, InsightCard
+from app.schemas.ai import AIAskRequest, AIAskResponse
 
 __all__ = [
     "TransactionCreate",
@@ -18,5 +18,4 @@ __all__ = [
     "ReceiptOut",
     "AIAskRequest",
     "AIAskResponse",
-    "InsightCard",
 ]

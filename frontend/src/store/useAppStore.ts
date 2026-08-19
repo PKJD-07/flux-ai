@@ -1,5 +1,6 @@
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
+import type { Category } from '../types';
 
 interface AppState {
   theme: 'light' | 'dark';
@@ -10,14 +11,20 @@ interface AppState {
   toggleSidebar: () => void;
   setSidebarOpen: (open: boolean) => void;
 
-  currentMonth: number;
-  currentYear: number;
-  setCurrentPeriod: (month: number, year: number) => void;
+  // Period for dashboard and other pages
+  periodMonth: number;
+  periodYear: number;
+  setPeriodMonth: (month: number) => void;
+  setPeriodYear: (year: number) => void;
+
+  // Categories
+  categories: Category[];
+  setCategories: (categories: Category[]) => void;
 }
 
 export const useAppStore = create<AppState>()(
   persist(
-    (set, get) => ({
+    (set) => ({
       theme: 'light',
       toggleTheme: () =>
         set((state) => ({ theme: state.theme === 'light' ? 'dark' : 'light' })),
@@ -27,18 +34,23 @@ export const useAppStore = create<AppState>()(
       toggleSidebar: () => set((state) => ({ sidebarOpen: !state.sidebarOpen })),
       setSidebarOpen: (sidebarOpen) => set({ sidebarOpen }),
 
-      currentMonth: new Date().getMonth() + 1,
-      currentYear: new Date().getFullYear(),
-      setCurrentPeriod: (month: number, year: number) =>
-        set({ currentMonth: month, currentYear: year }),
+      // Period for dashboard and other pages
+      periodMonth: new Date().getMonth() + 1,
+      periodYear: new Date().getFullYear(),
+      setPeriodMonth: (month: number) => set({ periodMonth: month }),
+      setPeriodYear: (year: number) => set({ periodYear: year }),
+
+      // Categories
+      categories: [],
+      setCategories: (categories: Category[]) => set({ categories }),
     }),
     {
       name: 'flux-app-storage',
       partialize: (state) => ({
         theme: state.theme,
         sidebarOpen: state.sidebarOpen,
-        currentMonth: state.currentMonth,
-        currentYear: state.currentYear,
+        periodMonth: state.periodMonth,
+        periodYear: state.periodYear,
       }),
     }
   )

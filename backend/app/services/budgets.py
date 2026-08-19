@@ -1,5 +1,5 @@
 from decimal import Decimal
-from datetime import datetime
+from datetime import datetime, timezone
 from sqlalchemy import select, func, extract
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -39,8 +39,9 @@ async def compute_budget_progress(
 
     budgets = (
         await db.execute(
-            select(Budget, spent_q.c.spent)
+            select(Budget, spent_q.c.spent, Category.name)
             .outerjoin(spent_q, Budget.category_id == spent_q.c.category_id)
+            .outerjoin(Category, Budget.category_id == Category.id)
             .where(
                 Budget.user_id == user_id,
                 Budget.month == month,
@@ -51,12 +52,10 @@ async def compute_budget_progress(
     ).all()
 
     result = []
-    for b, spent in budgets:
-        # Get category name
-        cat = await db.get(Category, b.category_id)
+    for b, spent, cat_name in budgets:
         result.append({
             "category_id": b.category_id,
-            "category_name": cat.name if cat else b.category_id,
+            "category_name": cat_name if cat_name else b.category_id,
             "monthly_limit": b.monthly_limit,
             "spent": Decimal(str(spent or Decimal("0"))),
             "status": _status(Decimal(str(spent or Decimal("0"))), b.monthly_limit),
@@ -103,8 +102,11 @@ async def soft_delete_budget(db: AsyncSession, user_id: str, budget_id: str):
                 Budget.id == budget_id, Budget.user_id == user_id
             )
         )
-    ).scalar_one()
-    b.deleted_at = datetime.utcnow()
+    ).scalar_one_or_none()
+    if b is None:
+        from fastapi import HTTPException
+        raise HTTPException(status_code=404, detail="Budget not found")
+    b.deleted_at = datetime.now(timezone.utc)
     await db.flush()
     return b
 
@@ -116,7 +118,10 @@ async def restore_budget(db: AsyncSession, user_id: str, budget_id: str):
                 Budget.id == budget_id, Budget.user_id == user_id
             )
         )
-    ).scalar_one()
+    ).scalar_one_or_none()
+    if b is None:
+        from fastapi import HTTPException
+        raise HTTPException(status_code=404, detail="Budget not found")
     b.deleted_at = None
     await db.flush()
     return b

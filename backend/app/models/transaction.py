@@ -1,7 +1,8 @@
 import decimal
 from datetime import datetime, date
+import sqlalchemy as sa
 from sqlalchemy import String, DECIMAL, Boolean, Date, ForeignKey, CheckConstraint, Text, TIMESTAMP, Index, func
-from sqlalchemy.orm import Mapped, mapped_column
+from sqlalchemy.orm import Mapped, mapped_column, relationship
 from sqlalchemy.dialects.postgresql import UUID
 from app.database import Base
 
@@ -17,12 +18,15 @@ class Transaction(Base):
     date: Mapped[date] = mapped_column(Date, nullable=False)
     payment_method: Mapped[str | None] = mapped_column(String(50))
     notes: Mapped[str | None] = mapped_column(Text)
-    is_recurring: Mapped[bool] = mapped_column(Boolean, default=False)
+    is_recurring: Mapped[bool] = mapped_column(Boolean, server_default=sa.false())
     recurring_frequency: Mapped[str | None] = mapped_column(String(20))
     recurring_parent_id: Mapped[str | None] = mapped_column(UUID(as_uuid=True), ForeignKey("transactions.id"))
     deleted_at: Mapped[datetime | None] = mapped_column(TIMESTAMP(timezone=True))
     created_at: Mapped[datetime] = mapped_column(TIMESTAMP(timezone=True), server_default=func.now())
-    updated_at: Mapped[datetime] = mapped_column(TIMESTAMP(timezone=True), server_default=func.now())
+    updated_at: Mapped[datetime] = mapped_column(TIMESTAMP(timezone=True), server_default=func.now(), onupdate=func.now())
+
+    # Relationships
+    category: Mapped["Category"] = relationship("Category", lazy="selectin")
 
     __table_args__ = (
         CheckConstraint("amount > 0", name="ck_transaction_amount_positive"),

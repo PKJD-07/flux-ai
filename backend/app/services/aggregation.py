@@ -64,6 +64,7 @@ async def get_spending_by_category(
                 extract("month", Transaction.date) == month,
                 extract("year", Transaction.date) == year,
                 Transaction.deleted_at.is_(None),
+                Category.deleted_at.is_(None),
             )
             .group_by(Category.name)
         )
@@ -137,6 +138,7 @@ async def get_spending_by_top_category(
                 extract("month", Transaction.date) == month,
                 extract("year", Transaction.date) == year,
                 Transaction.deleted_at.is_(None),
+                Category.deleted_at.is_(None),
             )
             .group_by("top_cat_id")
         )
@@ -146,6 +148,6 @@ async def get_spending_by_top_category(
     result = []
     for top_cat_id, total in rows:
         cat = await db.get(Category, top_cat_id)
-        if cat:
+        if cat and not cat.deleted_at:
             result.append({"category": cat.name, "total": Decimal(str(total))})
     return result

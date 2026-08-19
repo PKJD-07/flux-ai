@@ -10,6 +10,9 @@ export interface Transaction {
   is_recurring: boolean;
   recurring_frequency?: string;
   recurring_parent_id?: string;
+  deleted_at?: string;
+  created_at: string;
+  updated_at: string;
 }
 
 export interface Category {
@@ -32,6 +35,7 @@ export interface Budget {
 }
 
 export interface BudgetProgress {
+  id: string;
   category_id: string;
   category_name?: string;
   monthly_limit: string;
@@ -60,6 +64,8 @@ export interface SpendingTrend {
 export interface CompareMonths {
   month1_total: string;
   month2_total: string;
+  month1_income?: string;
+  month2_income?: string;
   delta: string;
 }
 

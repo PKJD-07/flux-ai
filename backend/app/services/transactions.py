@@ -61,14 +61,20 @@ async def create_transaction(db, user_id, data: dict) -> Transaction:
 
 
 async def soft_delete_transaction(db, user_id, tx_id) -> Transaction:
-    tx = (await db.execute(select(Transaction).where(Transaction.id == tx_id, Transaction.user_id == user_id))).scalar_one()
+    tx = (await db.execute(select(Transaction).where(Transaction.id == tx_id, Transaction.user_id == user_id))).scalar_one_or_none()
+    if tx is None:
+        from fastapi import HTTPException
+        raise HTTPException(status_code=404, detail="Transaction not found")
     tx.deleted_at = _now()
     await db.flush()
     return tx
 
 
 async def restore_transaction(db, user_id, tx_id) -> Transaction:
-    tx = (await db.execute(select(Transaction).where(Transaction.id == tx_id, Transaction.user_id == user_id))).scalar_one()
+    tx = (await db.execute(select(Transaction).where(Transaction.id == tx_id, Transaction.user_id == user_id))).scalar_one_or_none()
+    if tx is None:
+        from fastapi import HTTPException
+        raise HTTPException(status_code=404, detail="Transaction not found")
     tx.deleted_at = None
     await db.flush()
     return tx

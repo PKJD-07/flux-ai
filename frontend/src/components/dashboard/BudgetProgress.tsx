@@ -1,5 +1,5 @@
 import { motion } from 'framer-motion';
-import { formatINR, formatPercent } from '../../utils/format';
+import { formatINR } from '../../utils/format';
 import { BUDGET_STATUS_COLORS, BUDGET_STATUS_LABELS } from '../../utils/chartColors';
 
 interface BudgetProgressItem {

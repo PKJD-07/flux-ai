@@ -1,5 +1,5 @@
 from datetime import datetime
-from sqlalchemy import String, Text, TIMESTAMP, func, UniqueConstraint
+from sqlalchemy import String, Text, TIMESTAMP, func, UniqueConstraint, ForeignKey, Index
 from sqlalchemy.orm import Mapped, mapped_column
 from sqlalchemy.dialects.postgresql import UUID, JSONB
 from app.database import Base
@@ -15,6 +15,7 @@ class AIInsightCache(Base):
     data_snapshot: Mapped[dict] = mapped_column(JSONB, nullable=False)
     expires_at: Mapped[datetime] = mapped_column(TIMESTAMP(timezone=True), nullable=False)
     created_at: Mapped[datetime] = mapped_column(TIMESTAMP(timezone=True), server_default=func.now())
+    updated_at: Mapped[datetime] = mapped_column(TIMESTAMP(timezone=True), server_default=func.now(), onupdate=func.now())
 
     __table_args__ = (
         UniqueConstraint("user_id", "query_type", "query_hash", name="uq_ai_cache_user_type_hash"),

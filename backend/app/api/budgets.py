@@ -1,11 +1,12 @@
 from decimal import Decimal
 from typing import Optional
 from fastapi import APIRouter, Depends, HTTPException, Query
+from pydantic import BaseModel
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
-from pydantic import BaseModel, ConfigDict
 
 from app.api.deps import get_current_user_id, get_db
+from app.schemas.budget import BudgetCreate, BudgetUpdate, BudgetOut
 from app.services.budgets import (
     compute_budget_progress,
     upsert_budget,
@@ -16,27 +17,6 @@ from app.models.budget import Budget
 
 
 router = APIRouter(prefix="/budgets", tags=["budgets"])
-
-
-class BudgetCreate(BaseModel):
-    category_id: str
-    month: int
-    year: int
-    monthly_limit: Decimal
-
-
-class BudgetUpdate(BaseModel):
-    monthly_limit: Optional[Decimal] = None
-
-
-class BudgetOut(BaseModel):
-    model_config = ConfigDict(from_attributes=True)
-    id: str
-    category_id: str
-    month: int
-    year: int
-    monthly_limit: Decimal
-    deleted_at: Optional[str] = None
 
 
 class BudgetProgressOut(BaseModel):

@@ -20,7 +20,7 @@ const navItems = [
 ];
 
 export function Sidebar() {
-  const { sidebarOpen, toggleSidebar, theme } = useAppStore();
+  const { sidebarOpen, toggleSidebar } = useAppStore();
 
   return (
     <>

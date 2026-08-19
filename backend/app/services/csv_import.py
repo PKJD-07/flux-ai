@@ -1,7 +1,7 @@
 import csv
 import io
 from datetime import date
-from decimal import Decimal
+from decimal import Decimal, InvalidOperation
 from typing import Optional
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -52,39 +52,54 @@ async def preview_csv(contents: str) -> dict:
     }
 
 
-async def parse_csv_rows(contents: str, mapping: dict) -> list[dict]:
+async def parse_csv_rows(contents: str, mapping: dict) -> dict:
+    """
+    Parse CSV rows and return both parsed data and row-level errors.
+    Returns: {"rows": [...], "errors": [{"row": 1, "field": "amount", "message": "..."}]}
+    """
     reader = csv.DictReader(io.StringIO(contents))
     parsed = []
+    errors = []
 
     for i, row in enumerate(reader):
-        try:
-            tx_date = date.fromisoformat(row[mapping["date"]].strip())
-        except (ValueError, KeyError):
-            tx_date = date.today()
+        row_num = i + 1  # 1-based for user display
+        row_errors = []
+        row_data = {}
 
+        # Parse date
         try:
-            amount = Decimal(row[mapping["amount"]].strip())
-        except (ValueError, KeyError, Exception):
-            amount = Decimal("0")
+            row_data["date"] = date.fromisoformat(row[mapping["date"]].strip())
+        except (ValueError, KeyError) as e:
+            row_errors.append({"row": row_num, "field": "date", "message": f"Invalid date format: {e}"})
+            row_data["date"] = date.today()
 
+        # Parse amount
+        try:
+            amount_str = row[mapping["amount"]].strip()
+            amount = Decimal(amount_str)
+            if amount <= 0:
+                row_errors.append({"row": row_num, "field": "amount", "message": "Amount must be positive"})
+            row_data["amount"] = amount
+        except (InvalidOperation, KeyError) as e:
+            row_errors.append({"row": row_num, "field": "amount", "message": f"Invalid amount: {e}"})
+            row_data["amount"] = Decimal("0")
+
+        # Parse type
         tx_type = row.get(mapping.get("type", ""), "").strip().lower()
         if tx_type not in ("income", "expense"):
+            row_errors.append({"row": row_num, "field": "type", "message": f"Invalid type '{tx_type}', must be 'income' or 'expense'"})
             tx_type = "expense"
+        row_data["type"] = tx_type
 
-        category_name = row.get(mapping.get("category", ""), "").strip()
-        description = row.get(mapping.get("description", ""), "").strip() or None
-        payment_method = row.get(mapping.get("payment_method", ""), "").strip() or None
+        # Optional fields
+        row_data["category_name"] = row.get(mapping.get("category", ""), "").strip()
+        row_data["description"] = row.get(mapping.get("description", ""), "").strip() or None
+        row_data["payment_method"] = row.get(mapping.get("payment_method", ""), "").strip() or None
 
-        parsed.append({
-            "date": tx_date,
-            "amount": amount,
-            "type": tx_type,
-            "category_name": category_name,
-            "description": description,
-            "payment_method": payment_method,
-        })
+        parsed.append(row_data)
+        errors.extend(row_errors)
 
-    return parsed
+    return {"rows": parsed, "errors": errors}
 
 
 async def import_csv(

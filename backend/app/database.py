@@ -13,4 +13,9 @@ class Base(DeclarativeBase):
 
 async def get_session() -> AsyncSession:
     async with SessionLocal() as session:
-        yield session
+        try:
+            yield session
+            await session.commit()
+        except Exception:
+            await session.rollback()
+            raise

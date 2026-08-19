@@ -23,11 +23,11 @@ def upgrade():
         sa.Column("created_at", sa.TIMESTAMP(timezone=True), server_default=sa.func.now()),
         sa.Column("updated_at", sa.TIMESTAMP(timezone=True), server_default=sa.func.now()),
     )
-    # NOTE: id set EXPLICITLY to the constant
+    # NOTE: id set EXPLICITLY to the constant - cast to UUID using CAST
     op.execute(
         sa.text(
             "INSERT INTO users (id, email, name) "
-            "VALUES (:uid, 'user@local', 'User')"
+            "VALUES (CAST(:uid AS UUID), 'user@local', 'User')"
         ).bindparams(uid=DEFAULT_USER_ID)
     )
     op.create_table(
@@ -47,7 +47,7 @@ def upgrade():
         op.execute(
             sa.text(
                 "INSERT INTO categories (id, user_id, name, is_default, is_custom) "
-                "VALUES (gen_random_uuid(), :uid, :name, TRUE, FALSE)"
+                "VALUES (gen_random_uuid(), CAST(:uid AS UUID), :name, TRUE, FALSE)"
             ).bindparams(uid=DEFAULT_USER_ID, name=name)
         )
 

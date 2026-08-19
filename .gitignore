@@ -222,3 +222,13 @@ backend/uploads/
 
 # Frontend Vite env (only non-secret VITE_ vars, safe to commit)
 !frontend/.env
+
+# Frontend build artifacts and dependencies
+node_modules/
+frontend/node_modules/
+frontend/dist/
+frontend/*.tgz
+frontend/temp_*/
+frontend/tsc_output.txt
+frontend/package-lock.json
+package-lock.json

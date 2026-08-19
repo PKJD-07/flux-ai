@@ -25,24 +25,8 @@ function Layout() {
   );
 }
 
-// Page components - will be implemented in subsequent tasks
-import { Dashboard } from './pages/Dashboard';
-
-function Transactions() {
-  return <div>Transactions - Coming Soon</div>;
-}
-
-function Budgets() {
-  return <div>Budgets - Coming Soon</div>;
-}
-
-function AskFlux() {
-  return <div>Ask Flux - Coming Soon</div>;
-}
-
-function Settings() {
-  return <div>Settings - Coming Soon</div>;
-}
+// Page components
+import { Dashboard, Transactions, Budgets, AskFlux, Settings } from './pages';
 
 function App() {
   return (

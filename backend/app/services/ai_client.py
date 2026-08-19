@@ -1,10 +1,10 @@
 import hashlib
 import json
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from anthropic import Anthropic
+from openai import AsyncOpenAI
 
 from app.config import get_settings
 from app.models.ai_cache import AIInsightCache
@@ -36,7 +36,7 @@ async def get_cached_or_compute(
                 AIInsightCache.user_id == user_id,
                 AIInsightCache.query_type == query_type,
                 AIInsightCache.query_hash == h,
-                AIInsightCache.expires_at > datetime.utcnow(),
+                AIInsightCache.expires_at > datetime.now(timezone.utc),
             )
         )
     ).scalar_one_or_none()
@@ -52,7 +52,7 @@ async def get_cached_or_compute(
         query_hash=h,
         response_text=text,
         data_snapshot=params,
-        expires_at=datetime.utcnow() + timedelta(days=1),
+        expires_at=datetime.now(timezone.utc) + timedelta(days=1),
     )
     db.add(cache)
     await db.flush()
@@ -79,26 +79,32 @@ async def ask_flux(
 
     async def _call():
         settings = get_settings()
-        if not settings.anthropic_api_key:
-            return "AI service not configured. Please set ANTHROPIC_API_KEY."
+        if not settings.groq_api_key:
+            return "AI service not configured. Please set GROQ_API_KEY."
 
-        client = Anthropic(api_key=settings.anthropic_api_key)
-        resp = client.messages.create(
-            model="claude-opus-4-5",
+        client = AsyncOpenAI(
+            api_key=settings.groq_api_key,
+            base_url="https://api.groq.com/openai/v1",
+        )
+        resp = await client.chat.completions.create(
+            model="llama-3.3-70b-versatile",
             max_tokens=512,
-            system=(
-                "You are Flux, a personal-finance assistant. "
-                "You receive PRE-COMPUTED numbers only. Never do arithmetic. "
-                "Phrase a concise natural-language answer."
-            ),
             messages=[
+                {
+                    "role": "system",
+                    "content": (
+                        "You are Flux, a personal-finance assistant. "
+                        "You receive PRE-COMPUTED numbers only. Never do arithmetic. "
+                        "Phrase a concise natural-language answer."
+                    ),
+                },
                 {
                     "role": "user",
                     "content": f"Question: {question}\nComputed data (JSON): {json.dumps(snapshot)}",
-                }
+                },
             ],
         )
-        return resp.content[0].text
+        return resp.choices[0].message.content
 
     return await get_cached_or_compute(
         db, user_id, "ask", {"q": question, "m": month, "y": year}, _call
@@ -165,31 +171,37 @@ async def get_insights(
                 }
             )
 
-        # Now phrase each insight through Claude
+        # Now phrase each insight through Groq
         settings = get_settings()
-        if not settings.anthropic_api_key:
+        if not settings.groq_api_key:
             return [
                 {**insight, "description": insight["description"]}
                 for insight in insights
             ]
 
-        client = Anthropic(api_key=settings.anthropic_api_key)
+        client = AsyncOpenAI(
+            api_key=settings.groq_api_key,
+            base_url="https://api.groq.com/openai/v1",
+        )
         phrased = []
 
         for insight in insights:
-            resp = client.messages.create(
-                model="claude-opus-4-5",
+            resp = await client.chat.completions.create(
+                model="llama-3.3-70b-versatile",
                 max_tokens=256,
-                system=(
-                    "You are Flux, a personal-finance assistant. "
-                    "Rephrase this insight in a friendly, conversational tone. "
-                    "Keep it under 2 sentences."
-                ),
                 messages=[
-                    {"role": "user", "content": insight["description"]}
+                    {
+                        "role": "system",
+                        "content": (
+                            "You are Flux, a personal-finance assistant. "
+                            "Rephrase this insight in a friendly, conversational tone. "
+                            "Keep it under 2 sentences."
+                        ),
+                    },
+                    {"role": "user", "content": insight["description"]},
                 ],
             )
-            phrased.append({**insight, "description": resp.content[0].text})
+            phrased.append({**insight, "description": resp.choices[0].message.content})
 
         return phrased
 

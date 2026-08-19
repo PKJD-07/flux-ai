@@ -5,7 +5,7 @@ import {
   CheckCircle,
   Lightbulb,
 } from 'lucide-react';
-import { INSIGHT_TYPE_COLORS, INSIGHT_TYPE_ICONS } from '../../utils/chartColors';
+import { INSIGHT_TYPE_COLORS } from '../../utils/chartColors';
 
 interface InsightCardProps {
   type: 'spending' | 'budget_warning' | 'positive';

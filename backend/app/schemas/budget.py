@@ -1,10 +1,15 @@
+# This file uses Python 3.11+ syntax for union types (X | Y)
+# Requires Python 3.11 or from __future__ import annotations
+
 from decimal import Decimal
-from pydantic import BaseModel, ConfigDict, field_validator
+from datetime import datetime
+from pydantic import BaseModel, ConfigDict, field_validator, Field
+from typing import Optional
 
 
 class BudgetCreate(BaseModel):
     category_id: str
-    monthly_limit: Decimal
+    monthly_limit: Decimal = Field(ge=0)
     month: int
     year: int
 
@@ -24,7 +29,7 @@ class BudgetCreate(BaseModel):
 
 
 class BudgetUpdate(BaseModel):
-    monthly_limit: Decimal | None = None
+    monthly_limit: Optional[Decimal] = Field(default=None, ge=0)
 
 
 class BudgetOut(BaseModel):
@@ -35,9 +40,9 @@ class BudgetOut(BaseModel):
     monthly_limit: Decimal
     month: int
     year: int
-    deleted_at: str | None
-    created_at: str
-    updated_at: str
+    deleted_at: Optional[datetime]
+    created_at: datetime
+    updated_at: datetime
 
 
 class BudgetProgress(BaseModel):

@@ -1,4 +1,4 @@
-from datetime import date, datetime
+from datetime import date, datetime, timezone
 from typing import Optional
 from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -43,7 +43,7 @@ async def apply_scope_to_series(
 
     if scope == "this":
         if op == "delete":
-            t.deleted_at = datetime.utcnow()
+            t.deleted_at = datetime.now(timezone.utc)
             await db.flush()
         return [t] if op == "patch" else []
     else:  # future
@@ -62,7 +62,7 @@ async def apply_scope_to_series(
 
         if op == "delete":
             for r in targets:
-                r.deleted_at = datetime.utcnow()
+                r.deleted_at = datetime.now(timezone.utc)
             await db.flush()
             return []
         else:  # patch
@@ -96,6 +96,19 @@ async def generate_future_instances(
     template: Transaction,
     months_ahead: int = 12,
 ):
+    # First, check existing instances to avoid duplicates
+    existing_instances = (
+        await db.execute(
+            select(Transaction.date).where(
+                Transaction.recurring_parent_id == template.id,
+                Transaction.user_id == user_id,
+                Transaction.deleted_at.is_(None),
+            )
+        )
+    ).scalars().all()
+
+    existing_dates = {d for d in existing_instances}
+
     created = []
     today = date.today()
     cursor = template.date
@@ -103,6 +116,8 @@ async def generate_future_instances(
     while count < months_ahead:
         cursor = _next_date(cursor, template.recurring_frequency)
         if cursor <= today:
+            continue
+        if cursor in existing_dates:
             continue
         inst = Transaction(
             user_id=user_id,
@@ -118,6 +133,7 @@ async def generate_future_instances(
         )
         db.add(inst)
         created.append(inst)
+        existing_dates.add(cursor)
         count += 1
     await db.flush()
     return created

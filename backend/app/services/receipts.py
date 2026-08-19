@@ -4,10 +4,22 @@ from datetime import datetime
 from typing import Optional
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
+from fastapi import HTTPException
 
 from app.config import get_settings
 from app.models.receipt import Receipt
 from app.models.transaction import Transaction
+
+
+# File upload constraints
+MAX_FILE_SIZE = 5 * 1024 * 1024  # 5MB
+ALLOWED_MIME_TYPES = {
+    "image/jpeg",
+    "image/png",
+    "image/gif",
+    "image/webp",
+    "application/pdf",
+}
 
 
 async def save_receipt(
@@ -32,6 +44,24 @@ async def save_receipt(
     if not tx:
         raise ValueError("Transaction not found")
 
+    # Read file content first for validation
+    content = await file.read()
+
+    # Validate file size
+    if len(content) > MAX_FILE_SIZE:
+        raise HTTPException(
+            status_code=413,
+            detail=f"File too large. Maximum size is {MAX_FILE_SIZE // (1024 * 1024)}MB",
+        )
+
+    # Validate MIME type
+    mime_type = file.content_type or "application/octet-stream"
+    if mime_type not in ALLOWED_MIME_TYPES:
+        raise HTTPException(
+            status_code=415,
+            detail=f"Unsupported file type. Allowed: {', '.join(sorted(ALLOWED_MIME_TYPES))}",
+        )
+
     # Ensure receipts directory exists
     os.makedirs(settings.receipts_dir, exist_ok=True)
 
@@ -41,17 +71,16 @@ async def save_receipt(
     file_path = os.path.join(settings.receipts_dir, unique_filename)
 
     # Save file
-    content = await file.read()
     with open(file_path, "wb") as f:
         f.write(content)
 
-    # Create receipt record
+    # Create receipt record with sanitized mime_type
     receipt = Receipt(
         user_id=user_id,
         transaction_id=transaction_id,
         file_path=unique_filename,  # Store relative path
         original_filename=filename,
-        mime_type=file.content_type or "application/octet-stream",
+        mime_type=mime_type,
         file_size=len(content),
     )
     db.add(receipt)

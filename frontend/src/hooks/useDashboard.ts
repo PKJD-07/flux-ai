@@ -33,6 +33,7 @@ export function useDashboard(month: number, year: number) {
   });
 
   const fetchDashboard = useCallback(async () => {
+    let mounted = true;
     setData((prev) => ({ ...prev, isLoading: true, error: null }));
 
     try {
@@ -60,22 +61,26 @@ export function useDashboard(month: number, year: number) {
 
       const compareRes = await dashboardApi.compare(prevMonth, prevYear, month, year);
 
-      setData({
-        summary: summaryRes.data,
-        spendingByCategory: spendingByCategoryRes.data,
-        spendingTrend: spendingTrendRes.data,
-        budgetProgress: budgetProgressRes.data,
-        compareMonths: compareRes.data,
-        insights: insightsRes.data,
-        isLoading: false,
-        error: null,
-      });
+      if (mounted) {
+        setData({
+          summary: summaryRes.data,
+          spendingByCategory: spendingByCategoryRes.data,
+          spendingTrend: spendingTrendRes.data,
+          budgetProgress: budgetProgressRes.data,
+          compareMonths: compareRes.data,
+          insights: insightsRes.data,
+          isLoading: false,
+          error: null,
+        });
+      }
     } catch (err) {
-      setData((prev) => ({
-        ...prev,
-        isLoading: false,
-        error: err instanceof Error ? err.message : 'Failed to load dashboard',
-      }));
+      if (mounted) {
+        setData((prev) => ({
+          ...prev,
+          isLoading: false,
+          error: err instanceof Error ? err.message : 'Failed to load dashboard',
+        }));
+      }
     }
   }, [month, year]);
 
