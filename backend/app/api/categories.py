@@ -3,7 +3,14 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select, func
 from app.api.deps import get_current_user_id, get_db
 from app.schemas.category import CategoryCreate, CategoryUpdate, CategoryOut
-from app.services.categories import create_category, soft_delete_category, restore_category
+from app.schemas.common import UUIDStr
+from app.services.categories import (
+    create_category,
+    soft_delete_category,
+    restore_category,
+    get_own_category,
+    validate_parent,
+)
 from app.models.category import Category
 
 router = APIRouter(prefix="/categories", tags=["categories"])
@@ -29,37 +36,42 @@ async def create_category_endpoint(
     user_id: str = Depends(get_current_user_id),
     db: AsyncSession = Depends(get_db),
 ):
-    from app.services.categories import create_category
-    cat = await create_category(db, user_id, data.name, data.parent_category_id)
+    try:
+        cat = await create_category(db, user_id, data.name, data.parent_category_id)
+    except ValueError as e:
+        raise HTTPException(400, str(e))
     return cat
 
 
 @router.patch("/{category_id}", response_model=CategoryOut)
 async def update_category(
-    category_id: str,
+    category_id: UUIDStr,
     data: CategoryUpdate,
     user_id: str = Depends(get_current_user_id),
     db: AsyncSession = Depends(get_db),
 ):
-    result = await db.execute(select(Category).where(Category.id == category_id, Category.user_id == user_id))
-    cat = result.scalar_one_or_none()
-    if not cat:
-        raise HTTPException(404, "Category not found")
+    cat = await get_own_category(db, user_id, category_id)
     if data.name is not None:
         cat.name = data.name
-    if data.parent_category_id is not None:
+    # A null sent on purpose moves the category back to top level
+    if "parent_category_id" in data.model_fields_set and data.parent_category_id != cat.parent_category_id:
+        if data.parent_category_id is not None:
+            try:
+                await validate_parent(db, user_id, data.parent_category_id, category_id)
+            except ValueError as e:
+                raise HTTPException(400, str(e))
         cat.parent_category_id = data.parent_category_id
     await db.flush()
+    await db.refresh(cat)  # flush expires updated_at
     return cat
 
 
 @router.delete("/{category_id}", status_code=204)
 async def delete_category(
-    category_id: str,
+    category_id: UUIDStr,
     user_id: str = Depends(get_current_user_id),
     db: AsyncSession = Depends(get_db),
 ):
-    from app.services.categories import soft_delete_category
     try:
         await soft_delete_category(db, user_id, category_id)
     except ValueError as e:
@@ -68,10 +80,11 @@ async def delete_category(
 
 @router.post("/{category_id}/restore", response_model=CategoryOut)
 async def restore_category_endpoint(
-    category_id: str,
+    category_id: UUIDStr,
     user_id: str = Depends(get_current_user_id),
     db: AsyncSession = Depends(get_db),
 ):
-    from app.services.categories import restore_category
-    cat = await restore_category(db, user_id, category_id)
-    return cat
+    try:
+        return await restore_category(db, user_id, category_id)
+    except ValueError as e:
+        raise HTTPException(404, str(e))

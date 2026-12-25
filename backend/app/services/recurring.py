@@ -53,6 +53,10 @@ async def apply_scope_to_series(
         else:
             parent_id = t.recurring_parent_id
 
+        # Without this, "== None" would match every non-recurring transaction
+        if parent_id is None:
+            parent_id = t.id
+
         q = select(Transaction).where(
             (Transaction.id == parent_id) | (Transaction.recurring_parent_id == parent_id),
             Transaction.date >= today,

@@ -5,15 +5,17 @@ from datetime import datetime
 from pydantic import BaseModel, ConfigDict
 from typing import Optional
 
+from app.schemas.common import UUIDStr
+
 
 class CategoryCreate(BaseModel):
     name: str
-    parent_category_id: Optional[str] = None
+    parent_category_id: Optional[UUIDStr] = None
 
 
 class CategoryUpdate(BaseModel):
     name: Optional[str] = None
-    parent_category_id: Optional[str] = None
+    parent_category_id: Optional[UUIDStr] = None
 
 
 class CategoryOut(BaseModel):

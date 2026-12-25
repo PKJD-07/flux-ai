@@ -11,6 +11,7 @@ interface BudgetFormProps {
   onSubmit: (data: BudgetFormData) => Promise<void>;
   initialData?: BudgetFormData | null;
   isLoading?: boolean;
+  error?: string | null;
   month: number;
   year: number;
 }
@@ -31,6 +32,7 @@ export function BudgetForm({
   onSubmit,
   initialData,
   isLoading = false,
+  error,
   month,
   year,
 }: BudgetFormProps) {
@@ -152,6 +154,8 @@ export function BudgetForm({
             <p className="mt-1 text-sm text-red-500">{errors.monthly_limit}</p>
           )}
         </div>
+
+        {error && <p className="text-sm text-red-500">{error}</p>}
 
         <div className="flex justify-end gap-3 pt-4 border-t border-gray-200 dark:border-gray-700">
           <Button type="button" variant="ghost" onClick={onClose} disabled={isLoading}>

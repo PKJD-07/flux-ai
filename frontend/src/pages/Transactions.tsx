@@ -34,6 +34,7 @@ export function Transactions() {
   const [totalCount, setTotalCount] = useState(0);
   const [trashTotalCount, setTrashTotalCount] = useState(0);
   const [error, setError] = useState<string | null>(null);
+  const [formError, setFormError] = useState<string | null>(null);
 
   const fetchCategories = useCallback(async () => {
     try {
@@ -105,6 +106,7 @@ export function Transactions() {
   }, [showTrash, fetchTrash]);
 
   const handleCreate = async (data: any) => {
+    setFormError(null);
     setFormLoading(true);
     try {
       await transactionApi.create(data);
@@ -112,7 +114,7 @@ export function Transactions() {
       setEditingTransaction(null);
       fetchTransactions(false);
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to create transaction');
+      setFormError(err instanceof Error ? err.message : 'Failed to create transaction');
     } finally {
       setFormLoading(false);
     }
@@ -120,6 +122,7 @@ export function Transactions() {
 
   const handleUpdate = async (data: any) => {
     if (!editingTransaction) return;
+    setFormError(null);
     setFormLoading(true);
     try {
       await transactionApi.update(editingTransaction.id, data);
@@ -127,7 +130,7 @@ export function Transactions() {
       setEditingTransaction(null);
       fetchTransactions(false);
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to update transaction');
+      setFormError(err instanceof Error ? err.message : 'Failed to update transaction');
     } finally {
       setFormLoading(false);
     }
@@ -146,10 +149,10 @@ export function Transactions() {
   const handleRestore = async (id: string) => {
     try {
       await transactionApi.restore(id);
+      // The main list needs the restored row too
+      fetchTransactions(false);
       if (showTrash) {
         fetchTrash();
-      } else {
-        fetchTransactions(false);
       }
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to restore transaction');
@@ -319,7 +322,9 @@ export function Transactions() {
         onClose={() => {
           setFormOpen(false);
           setEditingTransaction(null);
+          setFormError(null);
         }}
+        error={formError}
         onSubmit={editingTransaction ? handleUpdate : handleCreate}
         initialData={editingTransaction}
         isLoading={formLoading}

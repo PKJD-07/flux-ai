@@ -230,5 +230,7 @@ frontend/dist/
 frontend/*.tgz
 frontend/temp_*/
 frontend/tsc_output.txt
-frontend/package-lock.json
-package-lock.json
+/package-lock.json
+
+# Approved visual design, read-only reference (never commit or ship)
+design-reference/

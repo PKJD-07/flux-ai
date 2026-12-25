@@ -69,7 +69,6 @@ flux-ai/
 │   ├── vite.config.ts      # Vite configuration
 │   ├── tailwind.config.js  # Tailwind configuration
 │   └── tsconfig.json       # TypeScript configuration
-├── docker-compose.yml       # Docker orchestration
 └── README.md               # This file
 ```
 
@@ -78,8 +77,17 @@ flux-ai/
 ### Prerequisites
 - Node.js 18+
 - Python 3.12+
-- PostgreSQL 15+
+- A free [Neon](https://neon.tech) account (online PostgreSQL)
 - pnpm (recommended) or npm
+
+### Database Setup (Neon)
+
+1. Create a project in the Neon console.
+2. Create two databases in it: `flux_dev` for the app and `flux_test` for the tests.
+3. Open **Connect** and copy the connection string of each database, exactly as shown.
+4. Put them in `backend/.env` as `DATABASE_URL` and `TEST_DATABASE_URL` (see below).
+
+Neon sleeps after 5 idle minutes, so the first request after a break takes a little longer.
 
 ### Backend Setup
 
@@ -95,7 +103,7 @@ pip install -e ".[test]"
 
 # Set up environment variables
 cp ../.env.example .env
-# Edit .env with your database URL and API keys
+# Edit .env with your Neon connection strings and API keys
 
 # Run database migrations
 alembic upgrade head
@@ -116,36 +124,23 @@ npm install
 npm run dev
 ```
 
-### Docker Setup (Recommended)
-
-```bash
-# From project root
-docker-compose up -d
-
-# This starts:
-# - PostgreSQL database
-# - Backend API (port 8000)
-# - Frontend dev server (port 5173)
-```
-
 ## Environment Variables
 
 Create a `.env` file in the backend directory:
 
 ```env
-# Database
-DATABASE_URL=postgresql+asyncpg://user:password@localhost:5432/flux_ai
+# Database (paste the Neon connection strings as they are)
+DATABASE_URL=postgresql://USER:PASSWORD@HOST/flux_dev?sslmode=require&channel_binding=require
+TEST_DATABASE_URL=postgresql://USER:PASSWORD@HOST/flux_test?sslmode=require&channel_binding=require
 
-# API
-SECRET_KEY=your-secret-key-here
-API_V1_PREFIX=/api/v1
+# AI
+GROQ_API_KEY=your-groq-api-key
 
-# AI (Anthropic)
-ANTHROPIC_API_KEY=your-anthropic-api-key
-
-# Frontend URL (for CORS)
-FRONTEND_URL=http://localhost:5173
+# Without JWT_SECRET no login is needed (local development only). Set it before deploying.
+# JWT_SECRET=a-long-random-string
 ```
+
+The tests delete everything in `TEST_DATABASE_URL`, so its database name must contain `test`.
 
 ## API Documentation
 

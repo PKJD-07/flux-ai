@@ -99,7 +99,7 @@ export function Modal({
               animate={{ opacity: 1, scale: 1, y: 0 }}
               exit={{ opacity: 0, scale: 0.95, y: 20 }}
               transition={{ duration: 0.2 }}
-              className={`w-full bg-white dark:bg-gray-800 rounded-xl shadow-xl ${sizeClasses[size]} ${className}`}
+              className={`relative w-full bg-white dark:bg-gray-800 rounded-xl shadow-xl ${sizeClasses[size]} ${className}`}
               onClick={(e) => e.stopPropagation()}
               tabIndex={-1}
             >

@@ -4,6 +4,7 @@ from typing import Optional
 from sqlalchemy import select, update, func, or_, and_
 from sqlalchemy.orm import selectinload
 from app.models.transaction import Transaction
+from app.services.categories import get_own_category
 
 
 def _now() -> datetime:
@@ -26,6 +27,7 @@ class TransactionFilters:
         sort: str = "date",
         page: int = 1,
         page_size: int = 50,
+        only_deleted: bool = False,
     ):
         self.date_from = date_from
         self.date_to = date_to
@@ -40,9 +42,11 @@ class TransactionFilters:
         self.sort = sort
         self.page = page
         self.page_size = page_size
+        self.only_deleted = only_deleted
 
 
 async def create_transaction(db, user_id, data: dict) -> Transaction:
+    await get_own_category(db, user_id, data["category_id"])
     tx = Transaction(
         user_id=user_id,
         amount=data["amount"],
@@ -77,12 +81,15 @@ async def restore_transaction(db, user_id, tx_id) -> Transaction:
         raise HTTPException(status_code=404, detail="Transaction not found")
     tx.deleted_at = None
     await db.flush()
+    await db.refresh(tx)  # flush expires updated_at
     return tx
 
 
 async def list_transactions(db, user_id, filters: TransactionFilters):
     stmt = select(Transaction).where(Transaction.user_id == user_id)
-    if not filters.include_deleted:
+    if filters.only_deleted:
+        stmt = stmt.where(Transaction.deleted_at.is_not(None))
+    elif not filters.include_deleted:
         stmt = stmt.where(Transaction.deleted_at.is_(None))
     if filters.date_from:
         stmt = stmt.where(Transaction.date >= filters.date_from)

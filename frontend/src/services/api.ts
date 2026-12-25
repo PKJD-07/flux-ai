@@ -27,6 +27,16 @@ api.interceptors.response.use(
   (response) => response,
   (error) => {
     console.error('API Error:', error.response?.data || error.message);
+    // Screens show error.message, so put the backend's own message there
+    const detail = error.response?.data?.detail;
+    if (typeof detail === 'string') {
+      error.message = detail;
+    } else if (Array.isArray(detail)) {
+      // Validation errors (422) come as a list
+      error.message = detail.map((d) => `${d.loc?.[d.loc.length - 1]}: ${d.msg}`).join(', ');
+    } else if (error.response?.status >= 500) {
+      error.message = 'The server hit an error. Please try again.';
+    }
     return Promise.reject(error);
   }
 );
@@ -65,10 +75,11 @@ export const categoryApi = {
     api.get<Category[]>('/categories', { params: { include_deleted: includeDeleted } }),
 
   create: (name: string, parent_id?: string) =>
-    api.post<Category>('/categories', { name, parent_id }),
+    api.post<Category>('/categories', { name, parent_category_id: parent_id ?? null }),
 
+  // null moves the category back to top level
   update: (id: string, name: string, parent_id?: string) =>
-    api.patch<Category>(`/categories/${id}`, { name, parent_id }),
+    api.patch<Category>(`/categories/${id}`, { name, parent_category_id: parent_id ?? null }),
 
   delete: (id: string) =>
     api.delete(`/categories/${id}`),

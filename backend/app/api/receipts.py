@@ -11,6 +11,7 @@ from app.services.receipts import (
     delete_receipt,
 )
 from app.config import get_settings
+from app.schemas.common import UUIDStr
 
 
 router = APIRouter(prefix="/receipts", tags=["receipts"])
@@ -18,7 +19,7 @@ router = APIRouter(prefix="/receipts", tags=["receipts"])
 
 @router.post("", status_code=201)
 async def upload_receipt(
-    transaction_id: str = File(..., description="Transaction ID"),
+    transaction_id: UUIDStr = File(..., description="Transaction ID"),
     file: UploadFile = File(...),
     user_id: str = Depends(get_current_user_id),
     db: AsyncSession = Depends(get_db),
@@ -39,7 +40,7 @@ async def upload_receipt(
 
 @router.get("/{receipt_id}")
 async def serve_receipt(
-    receipt_id: str,
+    receipt_id: UUIDStr,
     user_id: str = Depends(get_current_user_id),
     db: AsyncSession = Depends(get_db),
 ):
@@ -62,7 +63,7 @@ async def serve_receipt(
 
 @router.get("/transaction/{transaction_id}")
 async def list_receipts_for_transaction(
-    transaction_id: str,
+    transaction_id: UUIDStr,
     user_id: str = Depends(get_current_user_id),
     db: AsyncSession = Depends(get_db),
 ):
@@ -81,7 +82,7 @@ async def list_receipts_for_transaction(
 
 @router.delete("/{receipt_id}", status_code=204)
 async def delete_receipt_endpoint(
-    receipt_id: str,
+    receipt_id: UUIDStr,
     user_id: str = Depends(get_current_user_id),
     db: AsyncSession = Depends(get_db),
 ):

@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, Fragment } from 'react';
 import { Calendar, DollarSign } from 'lucide-react';
 import { Modal } from '../ui/Modal';
 import { Button } from '../ui/Button';
@@ -12,6 +12,7 @@ interface TransactionFormProps {
   onSubmit: (data: TransactionFormData) => Promise<void>;
   initialData?: Transaction | null;
   isLoading?: boolean;
+  error?: string | null;
 }
 
 type TransactionFormData = {
@@ -34,6 +35,7 @@ export function TransactionForm({
   onSubmit,
   initialData,
   isLoading = false,
+  error,
 }: TransactionFormProps) {
   const [formData, setFormData] = useState<TransactionFormData>({
     amount: '',
@@ -117,8 +119,11 @@ export function TransactionForm({
     await onSubmit(formData);
   };
 
-  const filteredCategories = localCategories.filter(
-    (c) => !c.deleted_at && (c.is_default || c.user_id === 'current')
+  const activeCategories = localCategories.filter((c) => !c.deleted_at);
+  const activeIds = new Set(activeCategories.map((c) => c.id));
+  // A subcategory whose parent was deleted is listed at top level, so it stays selectable
+  const topCategories = activeCategories.filter(
+    (c) => !c.parent_category_id || !activeIds.has(c.parent_category_id)
   );
 
   return (
@@ -178,19 +183,18 @@ export function TransactionForm({
             }`}
           >
             <option value="">Select a category</option>
-            {filteredCategories
-              .filter((c) => !c.parent_category_id)
-              .map((cat) => (
-                <optgroup key={cat.id} label={cat.name}>
-                  {filteredCategories
-                    .filter((c) => c.parent_category_id === cat.id)
-                    .map((sub) => (
-                      <option key={sub.id} value={sub.id}>
-                        — {sub.name}
-                      </option>
-                    ))}
-                </optgroup>
-              ))}
+            {topCategories.map((cat) => (
+              <Fragment key={cat.id}>
+                <option value={cat.id}>{cat.name}</option>
+                {activeCategories
+                  .filter((c) => c.parent_category_id === cat.id)
+                  .map((sub) => (
+                    <option key={sub.id} value={sub.id}>
+                      — {sub.name}
+                    </option>
+                  ))}
+              </Fragment>
+            ))}
           </select>
           {errors.category_id && <p className="mt-1 text-sm text-red-500">{errors.category_id}</p>}
         </div>
@@ -289,6 +293,8 @@ export function TransactionForm({
             </div>
           )}
         </div>
+
+        {error && <p className="text-sm text-red-500">{error}</p>}
 
         <div className="flex justify-end gap-3 pt-4 border-t border-gray-200 dark:border-gray-700">
           <Button type="button" variant="ghost" onClick={onClose} disabled={isLoading}>

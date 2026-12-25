@@ -27,7 +27,7 @@ async def get_cached_or_compute(
     query_type: str,
     params: dict,
     compute_fn,
-) -> str:
+):
     _, _, h = _cache_key(user_id, query_type, params)
 
     row = (
@@ -36,28 +36,25 @@ async def get_cached_or_compute(
                 AIInsightCache.user_id == user_id,
                 AIInsightCache.query_type == query_type,
                 AIInsightCache.query_hash == h,
-                AIInsightCache.expires_at > datetime.now(timezone.utc),
             )
         )
     ).scalar_one_or_none()
 
-    if row:
-        return row.response_text
+    if row and row.expires_at > datetime.now(timezone.utc):
+        return json.loads(row.response_text)
 
-    text = await compute_fn()
+    result = await compute_fn()
 
-    cache = AIInsightCache(
-        user_id=user_id,
-        query_type=query_type,
-        query_hash=h,
-        response_text=text,
-        data_snapshot=params,
-        expires_at=datetime.now(timezone.utc) + timedelta(days=1),
-    )
-    db.add(cache)
+    # An expired row is reused: a second one would break the unique constraint
+    if row is None:
+        row = AIInsightCache(user_id=user_id, query_type=query_type, query_hash=h)
+        db.add(row)
+    row.response_text = json.dumps(result)
+    row.data_snapshot = params
+    row.expires_at = datetime.now(timezone.utc) + timedelta(days=1)
     await db.flush()
 
-    return text
+    return result
 
 
 async def ask_flux(
@@ -145,7 +142,7 @@ async def get_insights(
                 insights.append(
                     {
                         "type": "budget_warning",
-                        "title": f"Budget {'exceeded' if b['status'] == 'over' else 'near limit'}: {b['category_id']}",
+                        "title": f"Budget {'exceeded' if b['status'] == 'over' else 'near limit'}: {b['category_name']}",
                         "description": f"You've spent {spent_pct:.0f}% of your {b['monthly_limit']} budget.",
                         "data": {
                             "category_id": b["category_id"],

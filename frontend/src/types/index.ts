@@ -19,7 +19,7 @@ export interface Category {
   id: string;
   user_id: string;
   name: string;
-  parent_category_id?: string;
+  parent_category_id?: string | null;
   is_default: boolean;
   is_custom: boolean;
   deleted_at?: string;

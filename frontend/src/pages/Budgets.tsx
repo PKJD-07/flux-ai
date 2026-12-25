@@ -24,6 +24,7 @@ export function Budgets() {
   const [editingBudget, setEditingBudget] = useState<BudgetProgress | null>(null);
   const [formLoading, setFormLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [formError, setFormError] = useState<string | null>(null);
 
   const fetchCategories = useCallback(async () => {
     try {
@@ -57,6 +58,7 @@ export function Budgets() {
   }, [periodMonth, periodYear, fetchBudgets]);
 
   const handleCreate = async (data: { category_id: string; monthly_limit: string }) => {
+    setFormError(null);
     setFormLoading(true);
     try {
       await budgetApi.create({
@@ -69,7 +71,7 @@ export function Budgets() {
       setEditingBudget(null);
       fetchBudgets(periodMonth, periodYear);
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to create budget');
+      setFormError(err instanceof Error ? err.message : 'Failed to create budget');
     } finally {
       setFormLoading(false);
     }
@@ -77,6 +79,7 @@ export function Budgets() {
 
   const handleUpdate = async (data: { category_id: string; monthly_limit: string }) => {
     if (!editingBudget) return;
+    setFormError(null);
     setFormLoading(true);
     try {
       // Use the editingBudget's id directly (budget ID, not category_id)
@@ -85,7 +88,7 @@ export function Budgets() {
       setEditingBudget(null);
       fetchBudgets(periodMonth, periodYear);
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to update budget');
+      setFormError(err instanceof Error ? err.message : 'Failed to update budget');
     } finally {
       setFormLoading(false);
     }
@@ -300,7 +303,9 @@ export function Budgets() {
         onClose={() => {
           setFormOpen(false);
           setEditingBudget(null);
+          setFormError(null);
         }}
+        error={formError}
         onSubmit={editingBudget ? handleUpdate : handleCreate}
         initialData={editingBudget}
         isLoading={formLoading}

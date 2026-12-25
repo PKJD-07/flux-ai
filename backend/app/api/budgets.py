@@ -7,6 +7,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.deps import get_current_user_id, get_db
 from app.schemas.budget import BudgetCreate, BudgetUpdate, BudgetOut
+from app.schemas.common import UUIDStr
 from app.services.budgets import (
     compute_budget_progress,
     upsert_budget,
@@ -20,6 +21,7 @@ router = APIRouter(prefix="/budgets", tags=["budgets"])
 
 
 class BudgetProgressOut(BaseModel):
+    id: str
     category_id: str
     category_name: str
     monthly_limit: Decimal
@@ -49,7 +51,7 @@ async def create_budget(
 
 @router.get("/{budget_id}", response_model=BudgetOut)
 async def get_budget(
-    budget_id: str,
+    budget_id: UUIDStr,
     user_id: str = Depends(get_current_user_id),
     db: AsyncSession = Depends(get_db),
 ):
@@ -65,7 +67,7 @@ async def get_budget(
 
 @router.patch("/{budget_id}", response_model=BudgetOut)
 async def update_budget(
-    budget_id: str,
+    budget_id: UUIDStr,
     data: BudgetUpdate,
     user_id: str = Depends(get_current_user_id),
     db: AsyncSession = Depends(get_db),
@@ -82,12 +84,13 @@ async def update_budget(
         budget.monthly_limit = data.monthly_limit
     budget.deleted_at = None
     await db.flush()
+    await db.refresh(budget)  # flush expires updated_at
     return BudgetOut.model_validate(budget)
 
 
 @router.delete("/{budget_id}", status_code=204)
 async def delete_budget(
-    budget_id: str,
+    budget_id: UUIDStr,
     user_id: str = Depends(get_current_user_id),
     db: AsyncSession = Depends(get_db),
 ):
@@ -96,7 +99,7 @@ async def delete_budget(
 
 @router.post("/{budget_id}/restore", response_model=BudgetOut)
 async def restore_budget_endpoint(
-    budget_id: str,
+    budget_id: UUIDStr,
     user_id: str = Depends(get_current_user_id),
     db: AsyncSession = Depends(get_db),
 ):

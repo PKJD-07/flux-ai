@@ -111,7 +111,7 @@ export function CategoryManagement({ categories, onCategoriesChange }: CategoryM
 
   const handleEdit = (category: Category) => {
     setEditingCategory(category);
-    setFormData({ name: category.name, parent_id: category.parent_category_id });
+    setFormData({ name: category.name, parent_id: category.parent_category_id ?? undefined });
     setIsFormOpen(true);
   };
 
@@ -131,7 +131,8 @@ export function CategoryManagement({ categories, onCategoriesChange }: CategoryM
   };
 
   const getChildCategories = (parentId?: string) =>
-    categories.filter(c => c.parent_category_id === parentId);
+    // The API sends null for "no parent", so treat null and undefined the same
+    categories.filter(c => (c.parent_category_id ?? undefined) === parentId);
 
   const renderCategory = (category: Category, depth = 0) => {
     const children = getChildCategories(category.id);

@@ -6,7 +6,9 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from pydantic import BaseModel
 
 from app.api.deps import get_current_user_id, get_db
-from app.schemas.transaction import TransactionCreate, TransactionOut
+from app.schemas.common import UUIDStr
+from app.schemas.transaction import TransactionCreate, TransactionUpdate, TransactionOut, TransactionPage
+from app.services.categories import get_own_category
 from app.services.transactions import (
     create_transaction,
     soft_delete_transaction,
@@ -19,28 +21,16 @@ from app.services import recurring
 router = APIRouter(prefix="/transactions", tags=["transactions"])
 
 
-class TransactionUpdate(BaseModel):
-    amount: Optional[Decimal] = None
-    type: Optional[str] = None
-    category_id: Optional[str] = None
-    description: Optional[str] = None
-    date: Optional[date] = None
-    payment_method: Optional[str] = None
-    notes: Optional[str] = None
-    is_recurring: Optional[bool] = None
-    recurring_frequency: Optional[str] = None
-
-
 class RecurringSeriesOut(BaseModel):
     template: TransactionOut
     instances: list[TransactionOut]
 
 
-@router.get("", response_model=dict)
+@router.get("", response_model=TransactionPage)
 async def get_transactions(
     date_from: Optional[date] = Query(None),
     date_to: Optional[date] = Query(None),
-    category_id: Optional[str] = Query(None),
+    category_id: Optional[UUIDStr] = Query(None),
     type: Optional[str] = Query(None),
     amount_min: Optional[Decimal] = Query(None),
     amount_max: Optional[Decimal] = Query(None),
@@ -121,11 +111,11 @@ async def get_recurring_series(
     return result
 
 
-@router.get("/trash", response_model=dict)
+@router.get("/trash", response_model=TransactionPage)
 async def get_trash(
     date_from: Optional[date] = Query(None),
     date_to: Optional[date] = Query(None),
-    category_id: Optional[str] = Query(None),
+    category_id: Optional[UUIDStr] = Query(None),
     type: Optional[str] = Query(None),
     amount_min: Optional[Decimal] = Query(None),
     amount_max: Optional[Decimal] = Query(None),
@@ -147,7 +137,7 @@ async def get_trash(
         payment_method=payment_method,
         is_recurring=is_recurring,
         recurring_only=False,
-        include_deleted=True,
+        only_deleted=True,
         sort=sort,
         page=page,
         page_size=page_size,
@@ -173,7 +163,7 @@ async def create_transaction_endpoint(
 
 @router.get("/{tx_id}", response_model=TransactionOut)
 async def get_transaction(
-    tx_id: str,
+    tx_id: UUIDStr,
     user_id: str = Depends(get_current_user_id),
     db: AsyncSession = Depends(get_db),
 ):
@@ -192,7 +182,7 @@ async def get_transaction(
 
 @router.patch("/{tx_id}", response_model=TransactionOut)
 async def update_transaction(
-    tx_id: str,
+    tx_id: UUIDStr,
     data: TransactionUpdate,
     scope: str = Query("this", pattern="^(this|future)$"),
     user_id: str = Depends(get_current_user_id),
@@ -200,6 +190,9 @@ async def update_transaction(
 ):
     from sqlalchemy import select
     from app.models.transaction import Transaction
+
+    if data.category_id is not None:
+        await get_own_category(db, user_id, data.category_id)
 
     if scope == "future":
         targets = await recurring.apply_scope_to_series(db, user_id, tx_id, "future", "patch")
@@ -209,6 +202,7 @@ async def update_transaction(
             for field, value in data.model_dump(exclude_unset=True).items():
                 setattr(t, field, value)
         await db.flush()
+        await db.refresh(targets[0])  # flush expires updated_at
         return TransactionOut.model_validate(targets[0])
     else:
         tx = (
@@ -221,12 +215,13 @@ async def update_transaction(
         for field, value in data.model_dump(exclude_unset=True).items():
             setattr(tx, field, value)
         await db.flush()
+        await db.refresh(tx)  # flush expires updated_at
         return TransactionOut.model_validate(tx)
 
 
 @router.delete("/{tx_id}", status_code=204)
 async def delete_transaction(
-    tx_id: str,
+    tx_id: UUIDStr,
     scope: str = Query("this", pattern="^(this|future)$"),
     user_id: str = Depends(get_current_user_id),
     db: AsyncSession = Depends(get_db),
@@ -251,7 +246,7 @@ async def delete_transaction(
 
 @router.post("/{tx_id}/restore", response_model=TransactionOut)
 async def restore_transaction_endpoint(
-    tx_id: str,
+    tx_id: UUIDStr,
     user_id: str = Depends(get_current_user_id),
     db: AsyncSession = Depends(get_db),
 ):

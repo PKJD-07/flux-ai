@@ -6,6 +6,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.models.budget import Budget
 from app.models.transaction import Transaction
 from app.models.category import Category
+from app.services.categories import get_own_category
 
 
 def _status(spent: Decimal, limit: Decimal) -> str:
@@ -54,6 +55,7 @@ async def compute_budget_progress(
     result = []
     for b, spent, cat_name in budgets:
         result.append({
+            "id": b.id,
             "category_id": b.category_id,
             "category_name": cat_name if cat_name else b.category_id,
             "monthly_limit": b.monthly_limit,
@@ -66,6 +68,7 @@ async def compute_budget_progress(
 async def upsert_budget(
     db: AsyncSession, user_id: str, category_id: str, month: int, year: int, limit: Decimal
 ):
+    await get_own_category(db, user_id, category_id)
     existing = (
         await db.execute(
             select(Budget).where(
@@ -81,6 +84,7 @@ async def upsert_budget(
         existing.monthly_limit = limit
         existing.deleted_at = None
         await db.flush()
+        await db.refresh(existing)
         return existing
 
     b = Budget(
@@ -124,4 +128,5 @@ async def restore_budget(db: AsyncSession, user_id: str, budget_id: str):
         raise HTTPException(status_code=404, detail="Budget not found")
     b.deleted_at = None
     await db.flush()
+    await db.refresh(b)
     return b

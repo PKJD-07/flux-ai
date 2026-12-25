@@ -116,7 +116,7 @@ export function CsvImportExport() {
     try {
       const mappingRecord: Record<string, string> = { ...columnMapping };
       const res = await importExportApi.confirmImport(selectedFile, mappingRecord);
-      setImportedCount(res.data.imported || 0);
+      setImportedCount(res.data.inserted || 0);
       setImportStage('confirm');
       setImportSuccess(true);
     } catch (err) {
