@@ -10,8 +10,10 @@ from app.services.categories import (
     restore_category,
     get_own_category,
     validate_parent,
+    check_name,
 )
 from app.models.category import Category
+from app.services import recurring
 
 router = APIRouter(prefix="/categories", tags=["categories"])
 
@@ -20,7 +22,7 @@ router = APIRouter(prefix="/categories", tags=["categories"])
 async def list_categories(
     include_deleted: bool = Query(False),
     user_id: str = Depends(get_current_user_id),
-    db: AsyncSession = Depends(get_db),
+    db: AsyncSession = Depends(get_db, scope="function"),
 ):
     stmt = select(Category).where(Category.user_id == user_id)
     if not include_deleted:
@@ -34,7 +36,7 @@ async def list_categories(
 async def create_category_endpoint(
     data: CategoryCreate,
     user_id: str = Depends(get_current_user_id),
-    db: AsyncSession = Depends(get_db),
+    db: AsyncSession = Depends(get_db, scope="function"),
 ):
     try:
         cat = await create_category(db, user_id, data.name, data.parent_category_id)
@@ -48,19 +50,22 @@ async def update_category(
     category_id: UUIDStr,
     data: CategoryUpdate,
     user_id: str = Depends(get_current_user_id),
-    db: AsyncSession = Depends(get_db),
+    db: AsyncSession = Depends(get_db, scope="function"),
 ):
     cat = await get_own_category(db, user_id, category_id)
-    if data.name is not None:
-        cat.name = data.name
+    name = cat.name if data.name is None else data.name
+    parent_id = cat.parent_category_id
     # A null sent on purpose moves the category back to top level
-    if "parent_category_id" in data.model_fields_set and data.parent_category_id != cat.parent_category_id:
-        if data.parent_category_id is not None:
-            try:
-                await validate_parent(db, user_id, data.parent_category_id, category_id)
-            except ValueError as e:
-                raise HTTPException(400, str(e))
-        cat.parent_category_id = data.parent_category_id
+    if "parent_category_id" in data.model_fields_set:
+        parent_id = data.parent_category_id
+    try:
+        if parent_id is not None and parent_id != cat.parent_category_id:
+            await validate_parent(db, user_id, parent_id, category_id)
+        if (name, parent_id) != (cat.name, cat.parent_category_id):
+            name = await check_name(db, user_id, name, parent_id, category_id)
+    except ValueError as e:
+        raise HTTPException(400, str(e))
+    cat.name, cat.parent_category_id = name, parent_id
     await db.flush()
     await db.refresh(cat)  # flush expires updated_at
     return cat
@@ -70,21 +75,22 @@ async def update_category(
 async def delete_category(
     category_id: UUIDStr,
     user_id: str = Depends(get_current_user_id),
-    db: AsyncSession = Depends(get_db),
+    db: AsyncSession = Depends(get_db, scope="function"),
 ):
     try:
-        await soft_delete_category(db, user_id, category_id)
+        deleted_ids = await soft_delete_category(db, user_id, category_id)
     except ValueError as e:
         raise HTTPException(400, str(e))
+    await recurring.pause_for_categories(db, user_id, deleted_ids)
 
 
 @router.post("/{category_id}/restore", response_model=CategoryOut)
 async def restore_category_endpoint(
     category_id: UUIDStr,
     user_id: str = Depends(get_current_user_id),
-    db: AsyncSession = Depends(get_db),
+    db: AsyncSession = Depends(get_db, scope="function"),
 ):
     try:
         return await restore_category(db, user_id, category_id)
     except ValueError as e:
-        raise HTTPException(404, str(e))
+        raise HTTPException(400, str(e))

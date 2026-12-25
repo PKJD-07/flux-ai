@@ -28,9 +28,9 @@ export function Budgets() {
 
   const fetchCategories = useCallback(async () => {
     try {
-      const res = await categoryApi.list();
+      const res = await categoryApi.list(true);
       setLocalCategories(res.data);
-      setCategories(res.data);
+      setCategories(res.data.filter((c) => !c.deleted_at));
     } catch (err) {
       console.error('Failed to fetch categories:', err);
     }
@@ -136,8 +136,14 @@ export function Budgets() {
   };
 
   // Summary calculations
-  const totalBudgeted = budgets.reduce((sum, b) => sum + parseFloat(b.monthly_limit), 0);
-  const totalSpent = budgets.reduce((sum, b) => sum + parseFloat(b.spent), 0);
+  // A parent budget already includes its subcategories, so do not add those twice
+  const budgeted = new Set(budgets.map(b => b.category_id));
+  const totalled = budgets.filter(b => {
+    const parentId = localCategories.find(c => c.id === b.category_id)?.parent_category_id;
+    return !parentId || !budgeted.has(parentId);
+  });
+  const totalBudgeted = totalled.reduce((sum, b) => sum + parseFloat(b.monthly_limit), 0);
+  const totalSpent = totalled.reduce((sum, b) => sum + parseFloat(b.spent), 0);
   const totalRemaining = totalBudgeted - totalSpent;
   const overBudgetCount = budgets.filter(b => b.status === 'over').length;
   const warningCount = budgets.filter(b => b.status === 'warning').length;

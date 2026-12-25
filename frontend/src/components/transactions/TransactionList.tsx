@@ -174,6 +174,13 @@ export function TransactionList({
                   >
                     <ChevronUp className="w-4 h-4" />
                   </button>
+                  <button
+                    onClick={() => onDelete(transaction.id)}
+                    className="p-2 text-red-500 hover:bg-red-50 dark:hover:bg-red-900/20 rounded transition-colors"
+                    title="Delete permanently"
+                  >
+                    <Trash2 className="w-4 h-4" />
+                  </button>
                 </>
               ) : (
                 <>

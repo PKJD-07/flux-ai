@@ -4,7 +4,9 @@ from typing import Optional
 from sqlalchemy import select, update, func, or_, and_
 from sqlalchemy.orm import selectinload
 from app.models.transaction import Transaction
-from app.services.categories import get_own_category
+from app.services.categories import get_active_category
+from app.services import recurring
+from app.services.receipts import get_receipts_for_transaction
 
 
 def _now() -> datetime:
@@ -46,7 +48,7 @@ class TransactionFilters:
 
 
 async def create_transaction(db, user_id, data: dict) -> Transaction:
-    await get_own_category(db, user_id, data["category_id"])
+    await get_active_category(db, user_id, data["category_id"])
     tx = Transaction(
         user_id=user_id,
         amount=data["amount"],
@@ -61,6 +63,8 @@ async def create_transaction(db, user_id, data: dict) -> Transaction:
     )
     db.add(tx)
     await db.flush()
+    if tx.is_recurring and tx.recurring_frequency:
+        await recurring.start_series(db, tx)
     return tx
 
 
@@ -85,12 +89,50 @@ async def restore_transaction(db, user_id, tx_id) -> Transaction:
     return tx
 
 
+async def delete_transaction_permanently(db, user_id, tx_id) -> None:
+    """Remove a transaction that is already in the trash, with its receipts."""
+    tx = (await db.execute(select(Transaction).where(
+        Transaction.id == tx_id, Transaction.user_id == user_id, Transaction.deleted_at.is_not(None)
+    ))).scalar_one_or_none()
+    if tx is None:
+        from fastapi import HTTPException
+        raise HTTPException(status_code=404, detail="Transaction not found in trash")
+
+    # Deleting the first transaction of a series ends it
+    files = []
+    series = await recurring.find_series(db, user_id, tx)
+    if series and series.template_id == tx_id:
+        files = await recurring.delete_upcoming(db, series, include_trashed=True)
+        await db.delete(series)
+    elif series and tx.occurrence_date:
+        # A new list, so SQLAlchemy notices the change
+        series.skipped_dates = [*series.skipped_dates, tx.occurrence_date]
+
+    receipts = await get_receipts_for_transaction(db, tx_id, user_id)
+    for receipt in receipts:
+        files.append(receipt.file_path)
+        await db.delete(receipt)
+    await db.flush()
+
+    # Repeats created from this one stay as ordinary one-off transactions.
+    await db.execute(
+        update(Transaction)
+        .where(Transaction.recurring_parent_id == tx_id, Transaction.user_id == user_id)
+        .values(recurring_parent_id=None, recurring_frequency=None, is_recurring=False)
+    )
+    await db.delete(tx)
+    # Commit before touching the files: a failed delete must not leave broken receipts
+    await recurring.commit_and_remove_files(db, files)
+
+
 async def list_transactions(db, user_id, filters: TransactionFilters):
     stmt = select(Transaction).where(Transaction.user_id == user_id)
     if filters.only_deleted:
         stmt = stmt.where(Transaction.deleted_at.is_not(None))
-    elif not filters.include_deleted:
-        stmt = stmt.where(Transaction.deleted_at.is_(None))
+    else:
+        stmt = stmt.where(recurring.not_upcoming())
+        if not filters.include_deleted:
+            stmt = stmt.where(Transaction.deleted_at.is_(None))
     if filters.date_from:
         stmt = stmt.where(Transaction.date >= filters.date_from)
     if filters.date_to:

@@ -13,7 +13,7 @@ router = APIRouter(prefix="/ai", tags=["ai"])
 async def ask_flux_endpoint(
     request: AIAskRequest,
     user_id: str = Depends(get_current_user_id),
-    db: AsyncSession = Depends(get_db),
+    db: AsyncSession = Depends(get_db, scope="function"),
 ):
     try:
         answer = await ask_flux(
@@ -29,7 +29,7 @@ async def get_insights_endpoint(
     month: int = Query(..., ge=1, le=12),
     year: int = Query(..., ge=2000, le=2100),
     user_id: str = Depends(get_current_user_id),
-    db: AsyncSession = Depends(get_db),
+    db: AsyncSession = Depends(get_db, scope="function"),
 ):
     try:
         insights = await get_insights(db, user_id, month, year)

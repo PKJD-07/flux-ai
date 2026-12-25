@@ -1,3 +1,5 @@
+from datetime import date
+
 import pytest
 from app.services.categories import soft_delete_category, restore_category, create_category
 
@@ -17,7 +19,8 @@ async def test_depth_limit_blocks_grandchild(db, seeded_categories):
         await create_category(db, USER_ID, "Express", child.id)
 
 
-async def test_delete_cascades_budgets(db, make_budget):
+async def test_delete_cascades_budgets(db, make_budget, set_today):
+    set_today(date(2026, 8, 15))  # the budget below is for the current month
     pets = await create_category(db, USER_ID, "Pets")
     b = await make_budget(pets.id)
     await soft_delete_category(db, USER_ID, pets.id)

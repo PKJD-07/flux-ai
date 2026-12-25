@@ -54,19 +54,19 @@ export function AskFluxChat({ month, year }: AskFluxChatProps) {
     }
   }, [isLoading, messages]);
 
-  const handleSubmit = (e: FormEvent) => {
-    e.preventDefault();
-    if (!inputValue.trim() || isLoading) return;
+  // Takes the question as an argument: state set just before would not be updated yet
+  const send = (text: string) => {
+    const question = text.trim();
+    if (!question || isLoading) return;
 
-    const question = inputValue.trim();
     setInputValue('');
     setShowSuggestions(false);
     ask(question, month, year);
   };
 
-  const handleSuggestionClick = (question: string) => {
-    setInputValue(question);
-    handleSubmit({ preventDefault: () => {} } as FormEvent);
+  const handleSubmit = (e: FormEvent) => {
+    e.preventDefault();
+    send(inputValue);
   };
 
   const handleKeyDown = (e: KeyboardEvent<HTMLTextAreaElement>) => {
@@ -236,7 +236,7 @@ export function AskFluxChat({ month, year }: AskFluxChatProps) {
                 key={index}
                 variant="outline"
                 size="sm"
-                onClick={() => handleSuggestionClick(question)}
+                onClick={() => send(question)}
                 className="text-xs h-auto px-3 py-1.5 text-left"
               >
                 {question}

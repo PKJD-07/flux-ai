@@ -1,6 +1,8 @@
 from contextlib import asynccontextmanager
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
+from sqlalchemy.exc import IntegrityError
 from app.api import categories, transactions, budgets, dashboard, import_export, receipts, ai
 from app.tasks.recurring_generator import scheduler, start_scheduler
 
@@ -20,6 +22,16 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
+
+
+
+@app.exception_handler(IntegrityError)
+async def duplicate_category(request, exc: IntegrityError):
+    # Two saves at once can both pass the name check; the database stops the second
+    if "uq_category_active_name" not in str(exc.orig):
+        raise exc
+    return JSONResponse(status_code=400, content={"detail": "A category with this name already exists here"})
+
 
 app.include_router(categories.router, prefix="/api/v1")
 app.include_router(transactions.router, prefix="/api/v1")

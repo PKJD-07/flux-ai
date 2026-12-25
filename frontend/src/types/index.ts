@@ -87,8 +87,17 @@ export interface AIAskResponse {
 }
 
 export interface RecurringSeries {
-  template: Transaction;
-  instances: Transaction[];
+  id: string; // id of the first transaction
+  frequency: string;
+  start_date: string;
+  paused: boolean;
+  amount: string;
+  type: 'income' | 'expense';
+  category_id: string;
+  description?: string;
+  payment_method?: string;
+  notes?: string;
+  upcoming: Transaction[];
 }
 
 export interface TransactionFilters {

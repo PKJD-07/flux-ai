@@ -6,7 +6,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.models.budget import Budget
 from app.models.transaction import Transaction
 from app.models.category import Category
-from app.services.categories import get_own_category
+from app.services.categories import get_active_category
+from app.services.recurring import not_upcoming
 
 
 def _status(spent: Decimal, limit: Decimal) -> str:
@@ -23,25 +24,29 @@ def _status(spent: Decimal, limit: Decimal) -> str:
 async def compute_budget_progress(
     db: AsyncSession, user_id: str, month: int, year: int
 ):
-    spent_q = (
-        select(
-            Transaction.category_id,
-            func.coalesce(func.sum(Transaction.amount), Decimal("0")).label("spent"),
+    spending = (
+        await db.execute(
+            select(
+                Transaction.category_id,
+                Category.parent_category_id,
+                func.sum(Transaction.amount),
+            )
+            .join(Category, Category.id == Transaction.category_id)
+            .where(
+                Transaction.user_id == user_id,
+                Transaction.type == "expense",
+                extract("month", Transaction.date) == month,
+                extract("year", Transaction.date) == year,
+                Transaction.deleted_at.is_(None),
+                not_upcoming(),
+            )
+            .group_by(Transaction.category_id, Category.parent_category_id)
         )
-        .where(
-            Transaction.user_id == user_id,
-            Transaction.type == "expense",
-            extract("month", Transaction.date) == month,
-            extract("year", Transaction.date) == year,
-            Transaction.deleted_at.is_(None),
-        )
-        .group_by(Transaction.category_id)
-    ).subquery()
+    ).all()
 
     budgets = (
         await db.execute(
-            select(Budget, spent_q.c.spent, Category.name)
-            .outerjoin(spent_q, Budget.category_id == spent_q.c.category_id)
+            select(Budget, Category.name)
             .outerjoin(Category, Budget.category_id == Category.id)
             .where(
                 Budget.user_id == user_id,
@@ -49,18 +54,24 @@ async def compute_budget_progress(
                 Budget.year == year,
                 Budget.deleted_at.is_(None),
             )
+            .order_by(Category.name, Budget.id)
         )
     ).all()
 
     result = []
-    for b, spent, cat_name in budgets:
+    for b, cat_name in budgets:
+        # A budget on a parent category covers its subcategories too
+        spent = sum(
+            (total for cat_id, parent_id, total in spending if b.category_id in (cat_id, parent_id)),
+            Decimal("0"),
+        )
         result.append({
             "id": b.id,
             "category_id": b.category_id,
-            "category_name": cat_name if cat_name else b.category_id,
+            "category_name": cat_name or "Unknown category",
             "monthly_limit": b.monthly_limit,
-            "spent": Decimal(str(spent or Decimal("0"))),
-            "status": _status(Decimal(str(spent or Decimal("0"))), b.monthly_limit),
+            "spent": spent,
+            "status": _status(spent, b.monthly_limit),
         })
     return result
 
@@ -68,7 +79,7 @@ async def compute_budget_progress(
 async def upsert_budget(
     db: AsyncSession, user_id: str, category_id: str, month: int, year: int, limit: Decimal
 ):
-    await get_own_category(db, user_id, category_id)
+    await get_active_category(db, user_id, category_id)
     existing = (
         await db.execute(
             select(Budget).where(

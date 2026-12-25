@@ -1,17 +1,19 @@
 import { useState, useEffect, useCallback } from 'react';
 import { motion } from 'framer-motion';
+import { useNavigate } from 'react-router-dom';
 import { Plus, Trash2, Download, Upload, RefreshCw } from 'lucide-react';
 import { Button } from '../components/ui/Button';
 import { TransactionForm } from '../components/transactions/TransactionForm';
 import { TransactionList } from '../components/transactions/TransactionList';
 import { TransactionFilters } from '../components/transactions/TransactionFilters';
 import { TrashView } from '../components/transactions/TrashView';
-import { useAppStore } from '../store/useAppStore';
-import { transactionApi, categoryApi } from '../services/api';
-import type { Transaction, TransactionFilters as TransactionFiltersType, PaginatedResponse } from '../types';
+import { transactionApi, categoryApi, downloadTransactionsCsv } from '../services/api';
+import type { Transaction, TransactionFilters as TransactionFiltersType, PaginatedResponse, Category } from '../types';
 
 export function Transactions() {
-  const { categories, setCategories } = useAppStore();
+  // Includes deleted categories, so old transactions keep their names
+  const [categories, setCategories] = useState<Category[]>([]);
+  const navigate = useNavigate();
   const [transactions, setTransactions] = useState<Transaction[]>([]);
   const [trashTransactions, setTrashTransactions] = useState<Transaction[]>([]);
   const [isLoading, setIsLoading] = useState(true);
@@ -38,12 +40,12 @@ export function Transactions() {
 
   const fetchCategories = useCallback(async () => {
     try {
-      const res = await categoryApi.list();
+      const res = await categoryApi.list(true);
       setCategories(res.data);
     } catch (err) {
       console.error('Failed to fetch categories:', err);
     }
-  }, [setCategories]);
+  }, []);
 
   const fetchTransactions = useCallback(async (isTrash = false) => {
     if (isTrash) {
@@ -160,13 +162,29 @@ export function Transactions() {
   };
 
   const handlePermanentDelete = async (id: string) => {
-    if (!confirm('Permanently delete this transaction? This cannot be undone.')) return;
+    if (!confirm('Permanently delete this transaction? This cannot be undone. If it started a recurring series, the series ends: upcoming payments are removed and past ones stay as one-off transactions.')) return;
     try {
-      // Note: backend doesn't have permanent delete yet, using delete with scope
-      await transactionApi.delete(id);
-      fetchTrash();
+      await transactionApi.deletePermanently(id);
+      const page = trashFilters.page || 1;
+      // Step back if that was the last row on this page
+      if (trashTransactions.length === 1 && page > 1) {
+        setTrashFilters({ ...trashFilters, page: page - 1 });
+      } else {
+        fetchTrash();
+      }
+      // Repeats of a deleted recurring transaction stop being marked as recurring
+      fetchTransactions(false);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to permanently delete transaction');
+    }
+  };
+
+  const handleExport = async () => {
+    setError(null);
+    try {
+      await downloadTransactionsCsv();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Failed to export CSV');
     }
   };
 
@@ -212,11 +230,15 @@ export function Transactions() {
         <div className="flex items-center gap-3">
           {!showTrash && (
             <>
-              <Button variant="outline" onClick={() => {}} title="Export CSV">
+              <Button variant="outline" onClick={handleExport} title="Export all transactions as CSV">
                 <Download className="w-4 h-4 mr-2" />
                 Export
               </Button>
-              <Button variant="outline" onClick={() => {}} title="Import CSV">
+              <Button
+                variant="outline"
+                onClick={() => navigate('/settings', { state: { tab: 'import-export' } })}
+                title="Import CSV"
+              >
                 <Upload className="w-4 h-4 mr-2" />
                 Import
               </Button>

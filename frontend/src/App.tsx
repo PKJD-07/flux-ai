@@ -1,4 +1,6 @@
+import { useEffect } from 'react';
 import { Routes, Route, Outlet } from 'react-router-dom';
+import { transactionApi } from './services/api';
 import { Header } from './components/layout/Header';
 import { Sidebar } from './components/layout/Sidebar';
 import { useTheme } from './hooks/useTheme';
@@ -7,6 +9,11 @@ import { useAppStore } from './store/useAppStore';
 function Layout() {
   useTheme();
   const { sidebarOpen } = useAppStore();
+
+  // The daily job may not have run, so catch up recurring rows. The server does this once a day.
+  useEffect(() => {
+    transactionApi.topUpRecurring().catch(() => {}); // the app works without it
+  }, []);
 
   return (
     <div className="min-h-screen bg-gray-50 dark:bg-gray-900 transition-colors duration-200">

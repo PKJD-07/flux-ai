@@ -1,22 +1,23 @@
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useMemo } from 'react';
 import { motion } from 'framer-motion';
 import { Trash2, Edit, ChevronDown, Loader2 } from 'lucide-react';
 import { Button } from '../ui/Button';
-import { transactionApi } from '../../services/api';
-import type { Transaction, RecurringSeries } from '../../types';
+import { TransactionForm, type TransactionPayload } from '../transactions/TransactionForm';
+import { transactionApi, categoryApi } from '../../services/api';
+import type { Transaction, RecurringSeries, Category } from '../../types';
 import { formatINR } from '../../utils/format';
 import { format } from 'date-fns';
 
-interface RecurringManagerProps {
-  onTransactionEdit?: (transaction: Transaction) => void;
-}
-
-export function RecurringManager({ onTransactionEdit }: RecurringManagerProps) {
+export function RecurringManager() {
   const [series, setSeries] = useState<RecurringSeries[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [expandedSeries, setExpandedSeries] = useState<string | null>(null);
-  const [deleteConfirm, setDeleteConfirm] = useState<{ templateId: string } | null>(null);
+  const [deletingId, setDeletingId] = useState<string | null>(null);
+  const [categories, setCategories] = useState<Category[]>([]);
+  const [editing, setEditing] = useState<RecurringSeries | null>(null);
+  const [isSaving, setIsSaving] = useState(false);
+  const [formError, setFormError] = useState<string | null>(null);
 
   const fetchSeries = useCallback(async () => {
     setIsLoading(true);
@@ -33,41 +34,62 @@ export function RecurringManager({ onTransactionEdit }: RecurringManagerProps) {
 
   useEffect(() => {
     fetchSeries();
+    categoryApi.list(true)
+      .then((res) => setCategories(res.data))
+      .catch(() => {}); // only the names are missing
   }, [fetchSeries]);
+
+  const categoryName = (id: string) => categories.find((c) => c.id === id)?.name ?? 'Unknown';
 
   const toggleExpand = (seriesId: string) => {
     setExpandedSeries(expandedSeries === seriesId ? null : seriesId);
   };
 
-  const handleDeleteSeries = async (templateId: string) => {
-    if (!confirm('Delete this recurring series? This will remove all future instances.')) return;
-    setDeleteConfirm({ templateId });
+  const handleDeleteSeries = async (id: string) => {
+    if (!confirm('Delete this series? Upcoming payments are removed. Past ones stay.')) return;
+    setDeletingId(id);
     try {
-      await transactionApi.delete(templateId, 'future');
-      fetchSeries();
+      await transactionApi.delete(id, 'future');
+      await fetchSeries();
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to delete recurring series');
     } finally {
-      setDeleteConfirm(null);
+      setDeletingId(null);
     }
   };
 
-  const handlePauseSeries = async (templateId: string) => {
-    if (!confirm('Pause this recurring series? Future instances will not be created.')) return;
+  const handlePauseSeries = async (id: string) => {
+    if (!confirm('Pause this series? Upcoming payments are removed until you resume.')) return;
     try {
-      await transactionApi.update(templateId, { is_recurring: false }, 'future');
-      fetchSeries();
+      await transactionApi.pauseSeries(id);
+      await fetchSeries();
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to pause recurring series');
     }
   };
 
-  const handleResumeSeries = async (templateId: string) => {
+  const handleResumeSeries = async (id: string) => {
     try {
-      await transactionApi.update(templateId, { is_recurring: true }, 'future');
-      fetchSeries();
+      await transactionApi.resumeSeries(id);
+      await fetchSeries();
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to resume recurring series');
+    }
+  };
+
+  const handleEditSeries = async (data: TransactionPayload) => {
+    if (!editing) return;
+    setFormError(null);
+    setIsSaving(true);
+    try {
+      // null frequency cannot happen here: the series form always has one
+      await transactionApi.update(editing.id, data as Partial<Transaction>, 'future');
+      setEditing(null);
+      await fetchSeries();
+    } catch (err) {
+      setFormError(err instanceof Error ? err.message : 'Failed to update recurring series');
+    } finally {
+      setIsSaving(false);
     }
   };
 
@@ -81,13 +103,25 @@ export function RecurringManager({ onTransactionEdit }: RecurringManagerProps) {
 
   const getFrequencyLabel = (freq?: string) => {
     switch (freq) {
-      case 'daily': return 'Daily';
       case 'weekly': return 'Weekly';
       case 'monthly': return 'Monthly';
+      case 'quarterly': return 'Quarterly';
       case 'yearly': return 'Yearly';
       default: return freq || 'Custom';
     }
   };
+
+  // Memoised: a new object on every render would reset the form while typing
+  const formSource = useMemo(
+    () =>
+      editing && {
+        ...editing,
+        date: editing.start_date,
+        is_recurring: true,
+        recurring_frequency: editing.frequency,
+      },
+    [editing]
+  );
 
   if (isLoading) {
     return (
@@ -157,20 +191,20 @@ export function RecurringManager({ onTransactionEdit }: RecurringManagerProps) {
     >
       {series.map((s, index) => (
         <motion.div
-          key={s.template.id}
+          key={s.id}
           initial={{ opacity: 0, y: 10 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ delay: index * 0.05, duration: 0.2 }}
           className="bg-white dark:bg-gray-800 rounded-xl border border-gray-200 dark:border-gray-700 overflow-hidden"
         >
           <button
-            onClick={() => toggleExpand(s.template.id)}
+            onClick={() => toggleExpand(s.id)}
             className="w-full p-4 flex items-center gap-3 text-left hover:bg-gray-50 dark:hover:bg-gray-700/50 transition-colors"
           >
             <div
-              className={`w-10 h-10 rounded-lg flex items-center justify-center ${getTypeBg(s.template.type)} flex-shrink-0`}
+              className={`w-10 h-10 rounded-lg flex items-center justify-center ${getTypeBg(s.type)} flex-shrink-0`}
             >
-              {s.template.type === 'income' ? (
+              {s.type === 'income' ? (
                 <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8c1.11 0 2.08.402 2.599 1M12 8V7m0 1v8m0 0v1m0-1c-1.11 0-2.08-.402-2.599-1M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
                 </svg>
@@ -184,29 +218,29 @@ export function RecurringManager({ onTransactionEdit }: RecurringManagerProps) {
             <div className="flex-1 min-w-0">
               <div className="flex items-center gap-2">
                 <h4 className="font-medium text-gray-900 dark:text-gray-100 truncate">
-                  {s.template.description}
+                  {s.description}
                 </h4>
                 <span className="px-2 py-0.5 text-xs bg-purple-50 dark:bg-purple-900/30 text-purple-700 dark:text-purple-300 rounded">
-                  {getFrequencyLabel(s.template.recurring_frequency)}
+                  {getFrequencyLabel(s.frequency)}
                 </span>
               </div>
               <div className="flex items-center gap-3 text-sm text-gray-500 dark:text-gray-400 mt-1">
-                <span>Next: {s.instances.length > 0 ? format(new Date(s.instances[0].date), 'MMM d, yyyy') : 'N/A'}</span>
-                <span>• {s.instances.length} upcoming</span>
+                <span>{s.paused ? 'Paused' : `Next: ${s.upcoming.length > 0 ? format(new Date(s.upcoming[0].date), 'MMM d, yyyy') : 'none'}`}</span>
+                <span>• {s.upcoming.length} upcoming</span>
               </div>
             </div>
             <div className="flex items-center gap-2">
-              <span className={`font-semibold ${getTypeColor(s.template.type)}`}>
-                {s.template.type === 'income' ? '+' : '-'}
-                {formatINR(parseFloat(s.template.amount))}
+              <span className={`font-semibold ${getTypeColor(s.type)}`}>
+                {s.type === 'income' ? '+' : '-'}
+                {formatINR(parseFloat(s.amount))}
               </span>
               <ChevronDown
-                className={`w-5 h-5 text-gray-400 transition-transform ${expandedSeries === s.template.id ? 'rotate-180' : ''}`}
+                className={`w-5 h-5 text-gray-400 transition-transform ${expandedSeries === s.id ? 'rotate-180' : ''}`}
               />
             </div>
           </button>
 
-          {expandedSeries === s.template.id && (
+          {expandedSeries === s.id && (
             <motion.div
               initial={{ height: 0, opacity: 0 }}
               animate={{ height: 'auto', opacity: 1 }}
@@ -217,65 +251,63 @@ export function RecurringManager({ onTransactionEdit }: RecurringManagerProps) {
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 text-sm">
                   <div>
                     <p className="text-gray-500 dark:text-gray-400">Description</p>
-                    <p className="font-medium text-gray-900 dark:text-gray-100">{s.template.description}</p>
+                    <p className="font-medium text-gray-900 dark:text-gray-100">{s.description}</p>
                   </div>
                   <div>
                     <p className="text-gray-500 dark:text-gray-400">Amount</p>
-                    <p className={`font-medium ${getTypeColor(s.template.type)}`}>
-                      {s.template.type === 'income' ? '+' : '-'}
-                      {formatINR(parseFloat(s.template.amount))}
+                    <p className={`font-medium ${getTypeColor(s.type)}`}>
+                      {s.type === 'income' ? '+' : '-'}
+                      {formatINR(parseFloat(s.amount))}
                     </p>
                   </div>
                   <div>
                     <p className="text-gray-500 dark:text-gray-400">Frequency</p>
-                    <p className="font-medium text-gray-900 dark:text-gray-100">{getFrequencyLabel(s.template.recurring_frequency)}</p>
+                    <p className="font-medium text-gray-900 dark:text-gray-100">{getFrequencyLabel(s.frequency)}</p>
                   </div>
                   <div>
                     <p className="text-gray-500 dark:text-gray-400">Category</p>
-                    <p className="font-medium text-gray-900 dark:text-gray-100">Category ID: {s.template.category_id}</p>
+                    <p className="font-medium text-gray-900 dark:text-gray-100">{categoryName(s.category_id)}</p>
                   </div>
                   <div>
                     <p className="text-gray-500 dark:text-gray-400">Payment Method</p>
-                    <p className="font-medium text-gray-900 dark:text-gray-100">{s.template.payment_method || 'Not specified'}</p>
+                    <p className="font-medium text-gray-900 dark:text-gray-100">{s.payment_method || 'Not specified'}</p>
                   </div>
                   <div>
                     <p className="text-gray-500 dark:text-gray-400">Status</p>
                     <p className="font-medium text-gray-900 dark:text-gray-100">
-                      {s.template.is_recurring ? 'Active' : 'Paused'}
+                      {s.paused ? 'Paused' : 'Active'}
                     </p>
                   </div>
                 </div>
 
-                {s.template.notes && (
+                {s.notes && (
                   <div className="pt-3 border-t border-gray-200 dark:border-gray-700">
                     <p className="text-gray-500 dark:text-gray-400">Notes</p>
-                    <p className="text-sm text-gray-900 dark:text-gray-100 italic">{s.template.notes}</p>
+                    <p className="text-sm text-gray-900 dark:text-gray-100 italic">{s.notes}</p>
                   </div>
                 )}
 
                 <div className="flex items-center gap-2 pt-3 border-t border-gray-200 dark:border-gray-700">
-                  {onTransactionEdit && (
-                    <Button variant="outline" size="sm" onClick={() => onTransactionEdit(s.template)}>
-                      <Edit className="w-4 h-4 mr-1" />
-                      Edit Template
-                    </Button>
-                  )}
-                  {s.template.is_recurring ? (
-                    <Button variant="outline" size="sm" onClick={() => handlePauseSeries(s.template.id)}>
-                      Pause Series
+                  <Button variant="outline" size="sm" onClick={() => { setFormError(null); setEditing(s); }}>
+                    <Edit className="w-4 h-4 mr-1" />
+                    Edit Series
+                  </Button>
+                  {s.paused ? (
+                    <Button variant="outline" size="sm" onClick={() => handleResumeSeries(s.id)}>
+                      Resume Series
                     </Button>
                   ) : (
-                    <Button variant="outline" size="sm" onClick={() => handleResumeSeries(s.template.id)}>
-                      Resume Series
+                    <Button variant="outline" size="sm" onClick={() => handlePauseSeries(s.id)}>
+                      Pause Series
                     </Button>
                   )}
                   <Button
                     variant="danger"
                     size="sm"
-                    onClick={() => handleDeleteSeries(s.template.id)}
-                    disabled={deleteConfirm?.templateId === s.template.id}
+                    onClick={() => handleDeleteSeries(s.id)}
+                    disabled={deletingId === s.id}
                   >
-                    {deleteConfirm?.templateId === s.template.id ? (
+                    {deletingId === s.id ? (
                       <Loader2 className="w-4 h-4 animate-spin" />
                     ) : (
                       <>
@@ -287,12 +319,12 @@ export function RecurringManager({ onTransactionEdit }: RecurringManagerProps) {
                 </div>
 
                 <div className="pt-3 border-t border-gray-200 dark:border-gray-700">
-                  <p className="text-sm font-medium text-gray-900 dark:text-gray-100 mb-2">Upcoming Instances</p>
-                  {s.instances.length === 0 ? (
-                    <p className="text-sm text-gray-500 dark:text-gray-400">No upcoming instances</p>
+                  <p className="text-sm font-medium text-gray-900 dark:text-gray-100 mb-2">Upcoming</p>
+                  {s.upcoming.length === 0 ? (
+                    <p className="text-sm text-gray-500 dark:text-gray-400">No upcoming payments</p>
                   ) : (
                     <div className="space-y-2 max-h-60 overflow-y-auto">
-                      {s.instances.slice(0, 10).map((instance) => (
+                      {s.upcoming.slice(0, 10).map((instance) => (
                         <div
                           key={instance.id}
                           className="flex items-center justify-between p-2 bg-white dark:bg-gray-800 rounded-lg border border-gray-200 dark:border-gray-700"
@@ -313,9 +345,9 @@ export function RecurringManager({ onTransactionEdit }: RecurringManagerProps) {
                           )}
                         </div>
                       ))}
-                      {s.instances.length > 10 && (
+                      {s.upcoming.length > 10 && (
                         <p className="text-sm text-gray-500 dark:text-gray-400 text-center py-2">
-                          +{s.instances.length - 10} more instances
+                          +{s.upcoming.length - 10} more
                         </p>
                       )}
                     </div>
@@ -326,6 +358,16 @@ export function RecurringManager({ onTransactionEdit }: RecurringManagerProps) {
           )}
         </motion.div>
       ))}
+
+      <TransactionForm
+        isOpen={Boolean(editing)}
+        isSeries
+        initialData={formSource}
+        onClose={() => setEditing(null)}
+        onSubmit={handleEditSeries}
+        isLoading={isSaving}
+        error={formError}
+      />
     </motion.div>
   );
 }

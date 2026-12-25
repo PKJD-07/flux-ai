@@ -46,7 +46,7 @@ export function BudgetForm({
   useEffect(() => {
     let mounted = true;
     if (isOpen) {
-      categoryApi.list().then((res) => {
+      categoryApi.list(true).then((res) => {
         if (mounted) setCategories(res.data);
       });
     }
@@ -92,7 +92,8 @@ export function BudgetForm({
   };
 
   const expenseCategories = categories.filter(
-    (c: Category) => !c.deleted_at && (!c.parent_category_id || c.is_custom)
+    (c: Category) =>
+      (!c.deleted_at && (!c.parent_category_id || c.is_custom)) || c.id === initialData?.category_id
   );
 
   return (
@@ -115,6 +116,7 @@ export function BudgetForm({
           </label>
           <select
             value={formData.category_id}
+            disabled={Boolean(initialData)}
             onChange={(e: ChangeEvent<HTMLSelectElement>) => setFormData({ ...formData, category_id: e.target.value })}
             className={`w-full px-4 py-2 border rounded-lg bg-white dark:bg-gray-700 text-gray-900 dark:text-gray-100 focus:ring-2 focus:ring-indigo-500 focus:border-transparent ${
               errors.category_id ? 'border-red-500' : 'border-gray-300 dark:border-gray-600'

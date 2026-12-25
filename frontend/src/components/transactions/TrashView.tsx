@@ -70,7 +70,7 @@ export function TrashView({
           <AlertCircle className="w-5 h-5 text-amber-500" />
           <div>
             <p className="font-medium text-amber-800 dark:text-amber-300">
-              Items in trash are permanently deleted after 30 days
+              Items stay in the trash until you delete them permanently
             </p>
             <p className="text-sm text-amber-700 dark:text-amber-400">
               Restore or permanently delete items below

@@ -4,6 +4,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models.transaction import Transaction
 from app.models.category import Category
+from app.services.recurring import not_upcoming, add_months
+from app import dates
 
 ZERO = Decimal("0")
 
@@ -20,6 +22,7 @@ async def get_monthly_summary(
                 extract("month", Transaction.date) == month,
                 extract("year", Transaction.date) == year,
                 Transaction.deleted_at.is_(None),
+                not_upcoming(),
             )
         )
     ).scalar() or ZERO
@@ -33,6 +36,7 @@ async def get_monthly_summary(
                 extract("month", Transaction.date) == month,
                 extract("year", Transaction.date) == year,
                 Transaction.deleted_at.is_(None),
+                not_upcoming(),
             )
         )
     ).scalar() or ZERO
@@ -64,9 +68,10 @@ async def get_spending_by_category(
                 extract("month", Transaction.date) == month,
                 extract("year", Transaction.date) == year,
                 Transaction.deleted_at.is_(None),
-                Category.deleted_at.is_(None),
+                not_upcoming(),
             )
             .group_by(Category.name)
+            .order_by(Category.name)
         )
     ).all()
 
@@ -87,39 +92,38 @@ async def get_spending_trend(
                 Transaction.user_id == user_id,
                 Transaction.type == "expense",
                 Transaction.deleted_at.is_(None),
+                not_upcoming(),
             )
             .group_by("y", "m")
             .order_by("y", "m")
         )
     ).all()
 
-    return [
-        {"year": int(y), "month": int(m), "total": Decimal(str(total))}
-        for y, m, total in rows
-    ][-months:]
+    if not rows:
+        return []  # nothing spent yet: show the empty state, not a row of zeros
+
+    totals = {(int(y), int(m)): Decimal(str(total)) for y, m, total in rows}
+    this_month = dates.today_ist().replace(day=1)
+    trend = []
+    for back in range(months - 1, -1, -1):
+        d = add_months(this_month, -back)
+        trend.append({"year": d.year, "month": d.month, "total": totals.get((d.year, d.month), ZERO)})
+    return trend
 
 
 async def compare_months(
     db: AsyncSession, user_id: str, m1: int, y1: int, m2: int, y2: int
 ):
-    async def _sum(m: int, y: int):
-        return (
-            await db.execute(
-                select(func.coalesce(func.sum(Transaction.amount), ZERO))
-                .where(
-                    Transaction.user_id == user_id,
-                    Transaction.type == "expense",
-                    extract("month", Transaction.date) == m,
-                    extract("year", Transaction.date) == y,
-                    Transaction.deleted_at.is_(None),
-                )
-            )
-        ).scalar() or ZERO
+    first = await get_monthly_summary(db, user_id, m1, y1)
+    second = await get_monthly_summary(db, user_id, m2, y2)
 
-    a = Decimal(str(await _sum(m1, y1)))
-    b = Decimal(str(await _sum(m2, y2)))
-
-    return {"month1_total": a, "month2_total": b, "delta": b - a}
+    return {
+        "month1_total": first["expenses"],
+        "month2_total": second["expenses"],
+        "month1_income": first["income"],
+        "month2_income": second["income"],
+        "delta": second["expenses"] - first["expenses"],
+    }
 
 
 async def get_spending_by_top_category(
@@ -138,9 +142,10 @@ async def get_spending_by_top_category(
                 extract("month", Transaction.date) == month,
                 extract("year", Transaction.date) == year,
                 Transaction.deleted_at.is_(None),
-                Category.deleted_at.is_(None),
+                not_upcoming(),
             )
             .group_by("top_cat_id")
+            .order_by("top_cat_id")
         )
     ).all()
 
@@ -148,6 +153,6 @@ async def get_spending_by_top_category(
     result = []
     for top_cat_id, total in rows:
         cat = await db.get(Category, top_cat_id)
-        if cat and not cat.deleted_at:
+        if cat:
             result.append({"category": cat.name, "total": Decimal(str(total))})
     return result

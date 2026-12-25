@@ -36,7 +36,9 @@ export function BudgetCard({
   onEdit,
   onDelete,
 }: BudgetCardProps) {
-  const categoryName = getCategoryName(categories, budget.category_id);
+  const categoryName = categories.some((c) => c.id === budget.category_id)
+    ? getCategoryName(categories, budget.category_id)
+    : budget.category_name;
   const progressPercent = getProgressPercent(budget.spent, budget.monthly_limit);
   const remaining = getRemaining(budget.spent, budget.monthly_limit);
   const isOver = remaining < 0;

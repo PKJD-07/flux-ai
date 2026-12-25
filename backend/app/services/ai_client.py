@@ -1,7 +1,9 @@
 import hashlib
 import json
+import logging
 from datetime import datetime, timedelta, timezone
-from sqlalchemy import select
+from sqlalchemy import select, delete
+from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from openai import AsyncOpenAI
@@ -14,6 +16,8 @@ from app.services.aggregation import (
     get_spending_by_top_category,
 )
 from app.services.budgets import compute_budget_progress
+
+logger = logging.getLogger(__name__)
 
 
 def _cache_key(user_id: str, query_type: str, params: dict) -> tuple[str, str, str]:
@@ -43,16 +47,28 @@ async def get_cached_or_compute(
     if row and row.expires_at > datetime.now(timezone.utc):
         return json.loads(row.response_text)
 
-    result = await compute_fn()
+    result = await compute_fn()  # an error raises here, so it is never cached
 
-    # An expired row is reused: a second one would break the unique constraint
-    if row is None:
-        row = AIInsightCache(user_id=user_id, query_type=query_type, query_hash=h)
-        db.add(row)
-    row.response_text = json.dumps(result)
-    row.data_snapshot = params
-    row.expires_at = datetime.now(timezone.utc) + timedelta(days=1)
-    await db.flush()
+    # Changed data makes a new key, so clear out entries that have run out
+    await db.execute(
+        delete(AIInsightCache).where(
+            AIInsightCache.user_id == user_id,
+            AIInsightCache.query_hash != h,
+            AIInsightCache.expires_at < datetime.now(timezone.utc),
+        )
+    )
+
+    # Two requests can get here together, so insert or overwrite in one statement
+    entry = {
+        "response_text": json.dumps(result),
+        "data_snapshot": params,
+        "expires_at": datetime.now(timezone.utc) + timedelta(days=1),
+    }
+    await db.execute(
+        insert(AIInsightCache)
+        .values(user_id=user_id, query_type=query_type, query_hash=h, **entry)
+        .on_conflict_do_update(constraint="uq_ai_cache_user_type_hash", set_=entry)
+    )
 
     return result
 
@@ -74,11 +90,11 @@ async def ask_flux(
         ],
     }
 
-    async def _call():
-        settings = get_settings()
-        if not settings.groq_api_key:
-            return "AI service not configured. Please set GROQ_API_KEY."
+    settings = get_settings()
+    if not settings.groq_api_key:
+        return "AI service not configured. Please set GROQ_API_KEY."
 
+    async def _call():
         client = AsyncOpenAI(
             api_key=settings.groq_api_key,
             base_url="https://api.groq.com/openai/v1",
@@ -103,9 +119,9 @@ async def ask_flux(
         )
         return resp.choices[0].message.content
 
-    return await get_cached_or_compute(
-        db, user_id, "ask", {"q": question, "m": month, "y": year}, _call
-    )
+    # The numbers are part of the key: when they change, so does the answer
+    params = {"q": question, "m": month, "y": year, "data": snapshot}
+    return await get_cached_or_compute(db, user_id, "ask", params, _call)
 
 
 async def get_insights(
@@ -114,68 +130,64 @@ async def get_insights(
     month: int,
     year: int,
 ) -> list[dict]:
-    async def _compute():
-        insights = []
+    insights = []
 
-        # 1. Spending insight - top category
-        by_cat = await get_spending_by_category(db, user_id, month, year)
-        if by_cat:
-            top = max(by_cat, key=lambda x: x["total"])
-            insights.append(
-                {
-                    "type": "spending",
-                    "title": f"Top spending: {top['category']}",
-                    "description": f"You spent {top['total']} on {top['category']} this month.",
-                    "data": {"category": top["category"], "amount": str(top["total"])},
-                }
+    # 1. Spending insight - top category
+    by_cat = await get_spending_by_category(db, user_id, month, year)
+    if by_cat:
+        top = max(by_cat, key=lambda x: x["total"])
+        insights.append(
+            {
+                "type": "spending",
+                "title": f"Top spending: {top['category']}",
+                "description": f"You spent \u20b9{top['total']:.2f} on {top['category']} this month.",
+                "data": {"category": top["category"], "amount": str(top["total"])},
+            }
+        )
+
+    # 2. Budget warning insight
+    budgets = await compute_budget_progress(db, user_id, month, year)
+    for b in budgets:
+        if b["status"] in ("warning", "over"):
+            spent_pct = (
+                b["spent"] / b["monthly_limit"] * 100
+                if b["monthly_limit"] > 0
+                else 0
             )
-
-        # 2. Budget warning insight
-        budgets = await compute_budget_progress(db, user_id, month, year)
-        for b in budgets:
-            if b["status"] in ("warning", "over"):
-                spent_pct = (
-                    float(b["spent"]) / float(b["monthly_limit"]) * 100
-                    if b["monthly_limit"] > 0
-                    else 0
-                )
-                insights.append(
-                    {
-                        "type": "budget_warning",
-                        "title": f"Budget {'exceeded' if b['status'] == 'over' else 'near limit'}: {b['category_name']}",
-                        "description": f"You've spent {spent_pct:.0f}% of your {b['monthly_limit']} budget.",
-                        "data": {
-                            "category_id": b["category_id"],
-                            "spent": str(b["spent"]),
-                            "limit": str(b["monthly_limit"]),
-                            "status": b["status"],
-                        },
-                    }
-                )
-
-        # 3. Positive insight - savings rate
-        summary = await get_monthly_summary(db, user_id, month, year)
-        if summary["savings_rate"] > 0.2:
             insights.append(
                 {
-                    "type": "positive",
-                    "title": "Great savings rate!",
-                    "description": f"You saved {summary['savings_rate'] * 100:.0f}% of your income this month.",
+                    "type": "budget_warning",
+                    "title": f"Budget {'exceeded' if b['status'] == 'over' else 'near limit'}: {b['category_name']}",
+                    "description": f"You've spent {spent_pct:.0f}% of your \u20b9{b['monthly_limit']:.2f} {b['category_name']} budget.",
                     "data": {
-                        "savings_rate": str(summary["savings_rate"]),
-                        "savings": str(summary["savings"]),
+                        "category_id": b["category_id"],
+                        "spent": str(b["spent"]),
+                        "limit": str(b["monthly_limit"]),
+                        "status": b["status"],
                     },
                 }
             )
 
-        # Now phrase each insight through Groq
-        settings = get_settings()
-        if not settings.groq_api_key:
-            return [
-                {**insight, "description": insight["description"]}
-                for insight in insights
-            ]
+    # 3. Positive insight - savings rate
+    summary = await get_monthly_summary(db, user_id, month, year)
+    if summary["savings_rate"] > 0.2:
+        insights.append(
+            {
+                "type": "positive",
+                "title": "Great savings rate!",
+                "description": f"You saved {summary['savings_rate'] * 100:.0f}% of your income this month.",
+                "data": {
+                    "savings_rate": str(summary["savings_rate"]),
+                    "savings": str(summary["savings"]),
+                },
+            }
+        )
 
+    settings = get_settings()
+    if not settings.groq_api_key or not insights:
+        return insights
+
+    async def _phrase():
         client = AsyncOpenAI(
             api_key=settings.groq_api_key,
             base_url="https://api.groq.com/openai/v1",
@@ -192,16 +204,20 @@ async def get_insights(
                         "content": (
                             "You are Flux, a personal-finance assistant. "
                             "Rephrase this insight in a friendly, conversational tone. "
-                            "Keep it under 2 sentences."
+                            "Keep it under 2 sentences. Keep every number and name."
                         ),
                     },
                     {"role": "user", "content": insight["description"]},
                 ],
             )
-            phrased.append({**insight, "description": resp.choices[0].message.content})
+            phrased.append({**insight, "description": resp.choices[0].message.content or insight["description"]})
 
         return phrased
 
-    return await get_cached_or_compute(
-        db, user_id, "insights", {"m": month, "y": year}, _compute
-    )
+    params = {"m": month, "y": year, "insights": insights}
+    try:
+        return await get_cached_or_compute(db, user_id, "insights", params, _phrase)
+    except Exception:
+        # The plain sentences are still correct, so show those (and do not cache them)
+        logger.exception("Could not phrase insights")
+        return insights

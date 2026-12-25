@@ -1,25 +1,30 @@
+import logging
+
 from apscheduler.schedulers.asyncio import AsyncIOScheduler
 from sqlalchemy import select
 
-from app.database import get_session
-from app.models.transaction import Transaction
-from app.services.recurring import generate_future_instances
+from app.database import SessionLocal
+from app.models.recurring_series import RecurringSeries
+from app.services.recurring import generate
 
 scheduler = AsyncIOScheduler()
+logger = logging.getLogger(__name__)
 
 
 async def top_up_all():
-    async for db in get_session():
-        templates = (
-            await db.execute(
-                select(Transaction).where(
-                    Transaction.recurring_parent_id.is_(None),
-                    Transaction.recurring_frequency.is_not(None),
-                )
-            )
-        ).scalars().all()
-        for t in templates:
-            await generate_future_instances(db, t.user_id, t, months_ahead=12)
+    async with SessionLocal() as db:
+        series_ids = (await db.execute(select(RecurringSeries.template_id))).scalars().all()
+
+    # One transaction per series, so a broken one does not stop the rest
+    for series_id in series_ids:
+        try:
+            async with SessionLocal() as db:
+                series = await db.get(RecurringSeries, series_id, with_for_update=True)
+                if series:
+                    await generate(db, series)
+                    await db.commit()
+        except Exception:
+            logger.exception("Could not top up recurring series %s", series_id)
 
 
 def start_scheduler():

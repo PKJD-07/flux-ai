@@ -1,0 +1,289 @@
+"""Budgets, categories, dashboard, CSV and AI: real app, real test database."""
+import json
+from datetime import date
+from types import SimpleNamespace
+
+from sqlalchemy import func, select, text
+
+from app.config import get_settings
+from app.database import SessionLocal
+from app.models.ai_cache import AIInsightCache
+from app.services import ai_client
+from tests.test_api import add_transaction, category_id
+
+OTHER_USER = "22222222-2222-2222-2222-222222222222"
+OTHER_CATEGORY = "33333333-3333-3333-3333-333333333333"
+MAPPING = {"date": "date", "amount": "amount", "type": "type", "category": "category", "description": "description"}
+
+
+async def new_category(client, name, parent=None):
+    res = await client.post("/categories", json={"name": name, "parent_category_id": parent})
+    assert res.status_code == 201, res.text
+    return res.json()["id"]
+
+
+async def set_budget(client, cat_id, limit="1000", month=8, year=2026):
+    body = {"category_id": cat_id, "monthly_limit": limit, "month": month, "year": year}
+    res = await client.post("/budgets", json=body)
+    assert res.status_code == 201, res.text
+    return res.json()["id"]
+
+
+async def budgets(client, month=8, year=2026):
+    return (await client.get(f"/budgets?month={month}&year={year}")).json()
+
+
+async def make_other_users_category(db_engine):
+    async with db_engine.begin() as conn:
+        await conn.execute(text(f"INSERT INTO users (id, email, name) VALUES ('{OTHER_USER}', 'o@x', 'O')"))
+        await conn.execute(text(
+            "INSERT INTO categories (id, user_id, name, is_custom) "
+            f"VALUES ('{OTHER_CATEGORY}', '{OTHER_USER}', 'Theirs', TRUE)"
+        ))
+
+
+async def upload(client, csv_text, step="confirm", mapping=MAPPING):
+    data = {"mapping": json.dumps(mapping)} if step == "confirm" else None
+    return await client.post(
+        f"/import-export/import/csv/{step}", files={"file": ("a.csv", csv_text, "text/csv")}, data=data
+    )
+
+
+# Budgets
+
+async def test_budget_list_has_ids(client):
+    budget = await set_budget(client, await category_id(client, "Food"))
+    assert (await budgets(client))[0]["id"] == budget
+
+
+async def test_parent_budget_includes_subcategories(client):
+    food = await category_id(client, "Food")
+    dining = await new_category(client, "Dining", food)
+    await set_budget(client, food)
+    await add_transaction(client, food, amount="100")
+    await add_transaction(client, dining, amount="50")
+
+    budget = (await budgets(client))[0]
+    assert (float(budget["spent"]), budget["category_name"]) == (150, "Food")
+
+
+# Categories
+
+async def test_deleting_a_category_keeps_past_reports(client, set_today):
+    set_today(date(2026, 10, 15))
+    pets = await new_category(client, "Pets")
+    vet = await new_category(client, "Vet", pets)
+    await add_transaction(client, vet, amount="70")
+    await set_budget(client, pets, month=8)
+    await set_budget(client, pets, month=10)
+
+    async def reports():
+        return [
+            (await client.get(f"/dashboard/{name}?month=8&year=2026")).json()
+            for name in ("spending-by-category", "spending-by-top-category", "budget-progress")
+        ]
+
+    before = await reports()
+    assert (await client.delete(f"/categories/{pets}")).status_code == 204
+
+    assert await reports() == before
+    assert await budgets(client, month=10) == []
+    live = [c["name"] for c in (await client.get("/categories")).json()]
+    assert "Pets" not in live and "Vet" not in live
+
+    # A subcategory cannot come back without its parent
+    assert (await client.post(f"/categories/{vet}/restore")).status_code == 200
+    live = [c["name"] for c in (await client.get("/categories")).json()]
+    assert "Pets" in live and "Vet" in live
+
+
+async def test_category_names_are_unique_ignoring_case(client):
+    pets = await new_category(client, "Pets")
+    assert (await client.post("/categories", json={"name": " pETS "})).status_code == 400
+    assert (await client.post("/categories", json={"name": "food"})).status_code == 400
+    assert (await client.post("/categories", json={"name": "  "})).status_code == 400
+    other = await new_category(client, "Animals")
+    assert (await client.patch(f"/categories/{other}", json={"name": "PETS"})).status_code == 400
+    await new_category(client, "Pets", other)  # fine under a different parent
+
+    await client.delete(f"/categories/{pets}")
+    again = await new_category(client, "pets")
+    assert (await client.post(f"/categories/{pets}/restore")).status_code == 400
+    assert again != pets
+
+
+async def test_parent_rules(client, db_engine):
+    await make_other_users_category(db_engine)
+    pets = await new_category(client, "Pets")
+    vet = await new_category(client, "Vet", pets)
+    for parent in (pets, OTHER_CATEGORY, vet):
+        res = await client.patch(f"/categories/{pets}", json={"parent_category_id": parent})
+        assert res.status_code == 400, parent
+    res = await client.post("/categories", json={"name": "X", "parent_category_id": vet})
+    assert res.status_code == 400
+
+
+async def test_only_own_active_categories_can_be_used(client, db_engine):
+    await make_other_users_category(db_engine)
+    food = await category_id(client, "Food")
+    pets = await new_category(client, "Pets")
+    old = await add_transaction(client, pets)
+    tx = await add_transaction(client, food)
+    await client.delete(f"/categories/{pets}")
+
+    base = {"amount": "1", "type": "expense", "date": "2026-08-10"}
+    for bad in (OTHER_CATEGORY, pets):
+        assert (await client.post("/transactions", json={**base, "category_id": bad})).status_code == 404
+        assert (await client.patch(f"/transactions/{tx['id']}", json={"category_id": bad})).status_code == 404
+        body = {"category_id": bad, "monthly_limit": "1", "month": 8, "year": 2026}
+        assert (await client.post("/budgets", json=body)).status_code == 404
+
+    # An old transaction may keep the deleted category while being edited
+    res = await client.patch(f"/transactions/{old['id']}", json={"amount": "9", "category_id": pets})
+    assert res.status_code == 200, res.text
+
+
+# Dashboard
+
+async def test_compare_has_income_and_money_is_text(client):
+    food = await category_id(client, "Food")
+    await add_transaction(client, food, type="income", amount="1000", date="2026-07-05")
+    await add_transaction(client, food, type="income", amount="1500", date="2026-08-05")
+    await add_transaction(client, food, amount="10.10")
+
+    res = (await client.get("/dashboard/compare?month1=7&year1=2026&month2=8&year2=2026")).json()
+    assert (res["month1_income"], res["month2_income"]) == ("1000.0000", "1500.0000")
+    assert (res["month1_total"], res["month2_total"], res["delta"]) == ("0", "10.1000", "10.1000")
+
+    summary = (await client.get("/dashboard/summary?month=8&year=2026")).json()
+    assert all(isinstance(v, str) for v in summary.values()), summary
+    await set_budget(client, food)
+    for url in ("spending-by-category", "spending-by-top-category"):
+        assert (await client.get(f"/dashboard/{url}?month=8&year=2026")).json()[0]["total"] == "10.1000"
+    progress = (await client.get("/dashboard/budget-progress?month=8&year=2026")).json()[0]
+    assert progress["spent"] == "10.1000"
+
+
+async def test_trend_includes_empty_months(client, set_today):
+    set_today(date(2026, 10, 15))
+    assert (await client.get("/dashboard/spending-trend?months=3")).json() == []
+
+    await add_transaction(client, await category_id(client, "Food"), amount="5")
+    trend = (await client.get("/dashboard/spending-trend?months=3")).json()
+    assert [(t["year"], t["month"], t["total"]) for t in trend] == [
+        (2026, 8, "5.0000"), (2026, 9, "0"), (2026, 10, "0"),
+    ]
+
+
+# CSV
+
+async def test_export_defuses_formulas(client):
+    food = await category_id(client, "Food")
+    await add_transaction(client, food, description="=HYPERLINK(1)", notes="@sum", payment_method="+1")
+
+    exported = (await client.get("/import-export/export/csv")).text
+    assert "'=HYPERLINK(1)" in exported and "'@sum" in exported and "'+1" in exported
+
+    res = await upload(client, exported, mapping={**MAPPING, "notes": "notes", "payment_method": "payment_method"})
+    assert res.json()["inserted"] == 1, res.text
+    rows = (await client.get("/transactions")).json()["rows"]
+    assert {(r["description"], r["notes"], r["payment_method"]) for r in rows} == {("=HYPERLINK(1)", "@sum", "+1")}
+
+
+async def test_import_reads_indian_dates_and_amounts(client):
+    csv_text = (
+        "date,amount,type\n"
+        '03/04/2026,"1,23,456.50",expense\n'
+        "05-06-2026,₹500,expense\n"
+        '2026-07-08,"₹ 1,234,567",income\n'
+    )
+    res = await upload(client, "\ufeff" + csv_text)
+    assert res.json()["inserted"] == 3, res.text
+    rows = (await client.get("/transactions")).json()["rows"]
+    assert sorted((r["date"], r["amount"]) for r in rows) == [
+        ("2026-04-03", "123456.5000"), ("2026-06-05", "500.0000"), ("2026-07-08", "1234567.0000"),
+    ]
+
+
+async def test_import_reports_bad_rows(client):
+    csv_text = 'date,amount,type\n2026-08-01,100,expense\n31/02/2026,5,expense\n2026-08-01,"1,5",expense\n'
+    preview = (await upload(client, csv_text, step="preview")).json()
+    assert preview["headers"] == ["date", "amount", "type"]
+    assert len(preview["sample_rows"]) == preview["row_count"] == 3
+
+    res = (await upload(client, csv_text)).json()
+    assert (res["inserted"], res["total_parsed"]) == (1, 3)
+    assert [(e["row"], e["field"]) for e in res["errors"]] == [(3, "date"), (4, "amount")]
+
+
+async def test_upload_limit_is_2mb(client):
+    big = "date,amount,type\n" + "2026-08-01,1,expense\n" * 110_000
+    for step in ("preview", "confirm"):
+        assert (await upload(client, big, step=step)).status_code == 413, step
+
+
+# AI
+
+def fake_groq(monkeypatch, answers):
+    """Pretend to be Groq. Each call takes the next answer; an exception is raised."""
+    calls = []
+
+    async def create(**kwargs):
+        calls.append(kwargs)
+        answer = answers.pop(0)
+        if isinstance(answer, Exception):
+            raise answer
+        return SimpleNamespace(choices=[SimpleNamespace(message=SimpleNamespace(content=answer))])
+
+    client_stub = SimpleNamespace(chat=SimpleNamespace(completions=SimpleNamespace(create=create)))
+    monkeypatch.setattr(ai_client, "AsyncOpenAI", lambda **kwargs: client_stub)
+    monkeypatch.setattr(get_settings(), "groq_api_key", "test-key")
+    return calls
+
+
+async def cache_count():
+    async with SessionLocal() as db:
+        return await db.scalar(select(func.count()).select_from(AIInsightCache))
+
+
+async def ask(client):
+    body = {"question": "How much?", "context_month": 8, "context_year": 2026}
+    return await client.post("/ai/ask", json=body)
+
+
+async def test_not_configured_is_not_cached(client):
+    assert "not configured" in (await ask(client)).json()["answer"]
+    assert await cache_count() == 0
+
+
+async def test_answers_follow_the_data_and_errors_are_not_cached(client, monkeypatch):
+    calls = fake_groq(monkeypatch, [RuntimeError("down"), "one", "two"])
+    food = await category_id(client, "Food")
+    await add_transaction(client, food)
+
+    assert (await ask(client)).status_code == 500
+    assert await cache_count() == 0
+    assert (await ask(client)).json()["answer"] == "one"
+    assert (await ask(client)).json()["answer"] == "one"  # cached
+    await add_transaction(client, food)
+    assert (await ask(client)).json()["answer"] == "two"
+    assert len(calls) == 3
+
+
+async def test_insights_survive_an_ai_outage(client, monkeypatch):
+    fake_groq(monkeypatch, [RuntimeError("down")] * 5)
+    await add_transaction(client, await category_id(client, "Food"))
+    res = await client.get("/ai/insights?month=8&year=2026")
+    assert res.status_code == 200, res.text
+    assert res.json()[0]["type"] == "spending"
+    assert await cache_count() == 0
+
+
+async def test_budget_warning_names_the_category(client):
+    food = await category_id(client, "Food")
+    await add_transaction(client, food)
+    await set_budget(client, food, limit="100")
+    insights = (await client.get("/ai/insights?month=8&year=2026")).json()
+    warning = next(i for i in insights if i["type"] == "budget_warning")
+    assert "Food" in warning["title"] and "Food" in warning["description"]
+    assert food not in warning["title"] + warning["description"]

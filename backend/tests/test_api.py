@@ -1,21 +1,13 @@
 """API tests: real app, real test database, no mocks."""
 import json
-from datetime import datetime, timedelta, timezone
+from datetime import date, datetime, timedelta, timezone
 
-import httpx
 import pytest_asyncio
 from sqlalchemy import text
 
-from app.main import app
+from app.config import get_settings
 
 MISSING_ID = "11111111-1111-1111-1111-111111111111"
-
-
-@pytest_asyncio.fixture
-async def client(db_engine):
-    transport = httpx.ASGITransport(app=app)
-    async with httpx.AsyncClient(transport=transport, base_url="http://test/api/v1") as c:
-        yield c
 
 
 async def category_id(client, name):
@@ -136,11 +128,91 @@ async def test_csv_import_skips_bad_rows(client):
         data={"mapping": json.dumps(mapping)},
     )
     assert res.status_code == 200, res.text
-    assert res.json() == {"inserted": 1, "total_parsed": 2}
+    body = res.json()
+    assert (body["inserted"], body["total_parsed"]) == (1, 2)
+    assert [(e["row"], e["field"]) for e in body["errors"]] == [(3, "date")]
     assert (await client.get("/transactions")).json()["total"] == 1
 
 
-async def test_insights_are_cached_as_a_list(client, db_engine):
+async def test_csv_export_can_be_imported_again(client):
+    food = await category_id(client, "Food")
+    for _ in range(51):  # more than one page
+        await add_transaction(client, food, notes="from office")
+
+    exported = (await client.get("/import-export/export/csv")).text
+    assert len(exported.strip().splitlines()) == 52
+
+    upload = {"file": ("a.csv", exported, "text/csv")}
+    preview = (await client.post("/import-export/import/csv/preview", files=upload)).json()
+    assert preview["headers"][:3] == ["date", "amount", "type"]
+    assert preview["mapping"]["description"] == "description"
+    assert preview["mapping"]["notes"] == "notes"
+
+    res = await client.post(
+        "/import-export/import/csv/confirm", files=upload, data={"mapping": json.dumps(preview["mapping"])}
+    )
+    assert res.json()["inserted"] == 51, res.text
+    rows = (await client.get("/transactions?page_size=200")).json()["rows"]
+    assert len(rows) == 102
+    assert {(r["description"], r["notes"]) for r in rows} == {("Lunch", "from office")}
+
+
+async def test_permanent_delete(client):
+    food = await category_id(client, "Food")
+    tx = await add_transaction(client, food)
+    url = f"/transactions/{tx['id']}/permanent"
+
+    assert (await client.delete(url)).status_code == 404  # not in the trash yet
+    await client.delete(f"/transactions/{tx['id']}")
+    assert (await client.delete(url)).status_code == 204
+    assert (await client.get("/transactions/trash")).json()["total"] == 0
+    assert (await client.get(f"/transactions/{tx['id']}")).status_code == 404
+
+
+async def test_permanent_delete_keeps_repeats_and_removes_receipts(client, tmp_path, monkeypatch, set_today):
+    monkeypatch.setattr(get_settings(), "receipts_dir", str(tmp_path))  # not the real uploads folder
+    set_today(date(2026, 8, 10))
+    food = await category_id(client, "Food")
+    tx = await add_transaction(client, food, is_recurring=True, recurring_frequency="monthly")
+    set_today(date(2026, 10, 15))  # September and October have happened; the rest are upcoming
+    res = await client.post(
+        "/receipts", data={"transaction_id": tx["id"]}, files={"file": ("r.png", b"png", "image/png")}
+    )
+    assert res.status_code == 201, res.text
+    receipt_url = f"/receipts/{res.json()['id']}"
+
+    await client.delete(f"/transactions/{tx['id']}")
+    assert (await client.delete(f"/transactions/{tx['id']}/permanent")).status_code == 204
+
+    rows = (await client.get("/transactions")).json()["rows"]
+    assert [(r["date"], r["recurring_parent_id"], r["recurring_frequency"], r["is_recurring"]) for r in rows] == [
+        ("2026-10-10", None, None, False), ("2026-09-10", None, None, False),
+    ]
+    assert (await client.get("/transactions/recurring-series")).json() == []
+    assert (await client.get(receipt_url)).status_code == 404
+    assert list(tmp_path.iterdir()) == []
+
+
+async def test_csv_import_rejects_oversized_values_and_ignores_blank_columns(client):
+    food = await category_id(client, "Food")
+    for parent in (food, await category_id(client, "Travel")):
+        await client.post("/categories", json={"name": "Snacks", "parent_category_id": parent})
+    csv_text = f"date,amount,type,category,\n2026-08-01,1e20,expense,Snacks,0\n2026-08-01,5,expense,Snacks,1\n2026-08-01,5,expense,{'x' * 5},2\n"
+    mapping = {"date": "date", "amount": "amount", "type": "type", "category": "category", "notes": ""}
+    res = await client.post(
+        "/import-export/import/csv/confirm",
+        files={"file": ("a.csv", csv_text, "text/csv")},
+        data={"mapping": json.dumps(mapping)},
+    )
+    assert res.status_code == 200, res.text
+    assert res.json()["inserted"] == 2
+    assert {r["notes"] for r in (await client.get("/transactions")).json()["rows"]} == {None}
+
+
+async def test_insights_are_cached_as_a_list(client, db_engine, monkeypatch):
+    from tests.test_fixes import fake_groq
+
+    fake_groq(monkeypatch, ["phrased"] * 4)  # only AI-phrased insights are cached
     food = await category_id(client, "Food")
     await add_transaction(client, food)
     await client.post("/budgets", json={"category_id": food, "monthly_limit": "100", "month": 8, "year": 2026})

@@ -3,6 +3,7 @@ import subprocess
 import sys
 from pathlib import Path
 
+import httpx
 import pytest
 import pytest_asyncio
 from sqlalchemy import select, text
@@ -65,8 +66,27 @@ async def clean_database(db_engine):
             "DELETE FROM budgets",
             "DELETE FROM categories WHERE is_custom",
             "UPDATE categories SET deleted_at = NULL",
+            f"DELETE FROM users WHERE id <> '{USER_ID}'",
         ):
             await conn.execute(text(statement))
+
+
+@pytest_asyncio.fixture
+async def client(db_engine):
+    from app.main import app
+
+    transport = httpx.ASGITransport(app=app)
+    async with httpx.AsyncClient(transport=transport, base_url="http://test/api/v1") as c:
+        yield c
+
+
+@pytest.fixture
+def set_today(monkeypatch):
+    """Freeze "today" (India) for code that reads it through app.dates."""
+    def _set(day):
+        monkeypatch.setattr("app.dates.today_ist", lambda: day)
+
+    return _set
 
 
 @pytest_asyncio.fixture

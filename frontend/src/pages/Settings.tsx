@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react';
 import { motion } from 'framer-motion';
+import { useLocation } from 'react-router-dom';
 import { Tabs, TabsList, TabsTrigger, TabsContent } from '../components/ui/Tabs';
 import { RecurringManager } from '../components/settings/RecurringManager';
 import { CsvImportExport } from '../components/settings/CsvImportExport';
@@ -9,7 +10,9 @@ import { categoryApi } from '../services/api';
 
 export function Settings() {
   const { categories, setCategories } = useAppStore();
-  const [activeTab, setActiveTab] = useState<string>('recurring');
+  // Other pages can link straight to a tab
+  const location = useLocation();
+  const [activeTab, setActiveTab] = useState<string>(location.state?.tab ?? 'recurring');
 
   useEffect(() => {
     const fetchCategories = async () => {

@@ -22,7 +22,7 @@ async def upload_receipt(
     transaction_id: UUIDStr = File(..., description="Transaction ID"),
     file: UploadFile = File(...),
     user_id: str = Depends(get_current_user_id),
-    db: AsyncSession = Depends(get_db),
+    db: AsyncSession = Depends(get_db, scope="function"),
 ):
     try:
         receipt = await save_receipt(db, user_id, transaction_id, file, file.filename)
@@ -42,7 +42,7 @@ async def upload_receipt(
 async def serve_receipt(
     receipt_id: UUIDStr,
     user_id: str = Depends(get_current_user_id),
-    db: AsyncSession = Depends(get_db),
+    db: AsyncSession = Depends(get_db, scope="function"),
 ):
     receipt = await get_receipt(db, receipt_id, user_id)
     if not receipt:
@@ -65,7 +65,7 @@ async def serve_receipt(
 async def list_receipts_for_transaction(
     transaction_id: UUIDStr,
     user_id: str = Depends(get_current_user_id),
-    db: AsyncSession = Depends(get_db),
+    db: AsyncSession = Depends(get_db, scope="function"),
 ):
     receipts = await get_receipts_for_transaction(db, transaction_id, user_id)
     return [
@@ -84,7 +84,7 @@ async def list_receipts_for_transaction(
 async def delete_receipt_endpoint(
     receipt_id: UUIDStr,
     user_id: str = Depends(get_current_user_id),
-    db: AsyncSession = Depends(get_db),
+    db: AsyncSession = Depends(get_db, scope="function"),
 ):
     success = await delete_receipt(db, receipt_id, user_id)
     if not success:

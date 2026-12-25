@@ -48,7 +48,8 @@ export function useDashboard(month: number, year: number) {
         dashboardApi.spendingByCategory(month, year),
         dashboardApi.spendingTrend(12),
         dashboardApi.budgetProgress(month, year),
-        aiApi.insights(month, year),
+        // Insights are extra: if they fail, the rest of the dashboard still loads
+        aiApi.insights(month, year).catch(() => ({ data: [] as InsightCard[] })),
       ]);
 
       // Calculate previous month for comparison

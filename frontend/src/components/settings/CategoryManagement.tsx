@@ -85,7 +85,7 @@ export function CategoryManagement({ categories, onCategoriesChange }: CategoryM
   };
 
   const handleDelete = async (id: string) => {
-    if (!confirm('Delete this category? Transactions using it will become uncategorized.')) return;
+    if (!confirm('Delete this category and its subcategories? Past transactions and reports keep them. Budgets from this month onward are removed, and recurring payments using them are paused.')) return;
     setIsLoading(true);
     try {
       await categoryApi.delete(id);
@@ -243,7 +243,7 @@ export function CategoryManagement({ categories, onCategoriesChange }: CategoryM
             {showTrash ? 'Trashed Categories' : 'Categories'}
           </h3>
           <p className="text-sm text-gray-500 dark:text-gray-400 mt-1">
-            {showTrash ? 'Restore or permanently delete categories' : 'Manage your expense categories'}
+            {showTrash ? 'Restore deleted categories' : 'Manage your expense categories'}
           </p>
         </div>
         <div className="flex items-center gap-2">

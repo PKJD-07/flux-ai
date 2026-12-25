@@ -4,6 +4,7 @@ from app.models.transaction import Transaction
 from app.models.budget import Budget
 from app.models.receipt import Receipt
 from app.models.ai_cache import AIInsightCache
+from app.models.recurring_series import RecurringSeries
 
 __all__ = [
     "User",
@@ -12,4 +13,5 @@ __all__ = [
     "Budget",
     "Receipt",
     "AIInsightCache",
+    "RecurringSeries",
 ]

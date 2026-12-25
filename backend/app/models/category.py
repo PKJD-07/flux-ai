@@ -1,5 +1,5 @@
 from datetime import datetime
-from sqlalchemy import String, TIMESTAMP, ForeignKey, Boolean, func, UniqueConstraint
+from sqlalchemy import String, TIMESTAMP, ForeignKey, Boolean, func, Index, text
 from sqlalchemy.orm import Mapped, mapped_column
 from sqlalchemy.dialects.postgresql import UUID
 from app.database import Base, new_id
@@ -18,5 +18,12 @@ class Category(Base):
     updated_at: Mapped[datetime] = mapped_column(TIMESTAMP(timezone=True), server_default=func.now(), onupdate=func.now())
 
     __table_args__ = (
-        UniqueConstraint("user_id", "name", "parent_category_id", name="uq_category_user_name_parent"),
+        Index(
+            "uq_category_active_name",
+            "user_id",
+            text("coalesce(parent_category_id, '00000000-0000-0000-0000-000000000000')"),
+            text("lower(name)"),
+            unique=True,
+            postgresql_where=text("deleted_at IS NULL"),
+        ),
     )

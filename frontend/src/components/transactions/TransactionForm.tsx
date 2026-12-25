@@ -9,8 +9,10 @@ import type { Category, Transaction } from '../../types';
 interface TransactionFormProps {
   isOpen: boolean;
   onClose: () => void;
-  onSubmit: (data: TransactionFormData) => Promise<void>;
-  initialData?: Transaction | null;
+  onSubmit: (data: TransactionPayload) => Promise<void>;
+  initialData?: FormSource | null;
+  // Editing what a series repeats, not one transaction
+  isSeries?: boolean;
   isLoading?: boolean;
   error?: string | null;
 }
@@ -27,6 +29,18 @@ type TransactionFormData = {
   recurring_frequency: string;
 };
 
+type FormSource = Pick<
+  Transaction,
+  'amount' | 'type' | 'category_id' | 'description' | 'date' | 'payment_method' | 'notes' | 'is_recurring' | 'recurring_frequency'
+>;
+
+// What gets sent. Fields a form does not show are left out.
+export type TransactionPayload = Omit<TransactionFormData, 'date' | 'is_recurring' | 'recurring_frequency'> & {
+  date?: string;
+  is_recurring?: boolean;
+  recurring_frequency?: string | null;
+};
+
 const FREQUENCIES = ['weekly', 'monthly', 'quarterly', 'yearly'];
 
 export function TransactionForm({
@@ -34,6 +48,7 @@ export function TransactionForm({
   onClose,
   onSubmit,
   initialData,
+  isSeries = false,
   isLoading = false,
   error,
 }: TransactionFormProps) {
@@ -55,7 +70,8 @@ export function TransactionForm({
   useEffect(() => {
     let mounted = true;
     if (isOpen) {
-      categoryApi.list().then((res) => {
+      // Deleted ones too, so an old transaction can keep its category
+      categoryApi.list(true).then((res) => {
         if (mounted) setLocalCategories(res.data);
       });
     }
@@ -116,10 +132,23 @@ export function TransactionForm({
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!validate()) return;
-    await onSubmit(formData);
+    const { date, is_recurring, recurring_frequency, ...fields } = formData;
+    const frequency = is_recurring ? recurring_frequency : null;
+    if (isSeries) {
+      await onSubmit({ ...fields, recurring_frequency: frequency });
+    } else if (partOfSeries) {
+      await onSubmit({ ...fields, date });
+    } else {
+      await onSubmit({ ...fields, date, is_recurring, recurring_frequency: frequency });
+    }
   };
 
-  const activeCategories = localCategories.filter((c) => !c.deleted_at);
+  // A saved recurring transaction is managed from Settings
+  const partOfSeries = !isSeries && Boolean(initialData?.is_recurring);
+
+  const activeCategories = localCategories.filter(
+    (c) => !c.deleted_at || c.id === initialData?.category_id
+  );
   const activeIds = new Set(activeCategories.map((c) => c.id));
   // A subcategory whose parent was deleted is listed at top level, so it stays selectable
   const topCategories = activeCategories.filter(
@@ -130,7 +159,7 @@ export function TransactionForm({
     <Modal
       isOpen={isOpen}
       onClose={onClose}
-      title={initialData ? 'Edit Transaction' : 'New Transaction'}
+      title={isSeries ? 'Edit Series' : initialData ? 'Edit Transaction' : 'New Transaction'}
       size="lg"
     >
       <form onSubmit={handleSubmit} className="space-y-4">
@@ -216,7 +245,7 @@ export function TransactionForm({
         </div>
 
         <div className="grid gap-4 sm:grid-cols-2">
-          <div>
+          {!isSeries && <div>
             <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
               Date <span className="text-red-500">*</span>
             </label>
@@ -232,7 +261,7 @@ export function TransactionForm({
               />
             </div>
             {errors.date && <p className="mt-1 text-sm text-red-500">{errors.date}</p>}
-          </div>
+          </div>}
 
           <div>
             <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
@@ -259,8 +288,19 @@ export function TransactionForm({
           />
         </div>
 
-        <div className="border-t border-gray-200 dark:border-gray-700 pt-4">
-          <label className="flex items-center gap-2 cursor-pointer">
+        {isSeries && (
+          <p className="text-sm text-gray-500 dark:text-gray-400">
+            Changes apply to upcoming payments only. Past ones stay as they are.
+          </p>
+        )}
+        {partOfSeries && (
+          <p className="text-sm text-gray-500 dark:text-gray-400">
+            This changes this transaction only. Active series are managed in Settings, under Recurring Transactions.
+          </p>
+        )}
+
+        {!partOfSeries && <div className="border-t border-gray-200 dark:border-gray-700 pt-4">
+          {!isSeries && <label className="flex items-center gap-2 cursor-pointer">
             <input
               type="checkbox"
               checked={formData.is_recurring}
@@ -268,7 +308,7 @@ export function TransactionForm({
               className="w-4 h-4 text-indigo-600 border-gray-300 rounded focus:ring-indigo-500"
             />
             <span className="text-sm font-medium text-gray-700 dark:text-gray-300">Recurring transaction</span>
-          </label>
+          </label>}
           {formData.is_recurring && (
             <div className="mt-3">
               <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
@@ -292,7 +332,7 @@ export function TransactionForm({
               )}
             </div>
           )}
-        </div>
+        </div>}
 
         {error && <p className="text-sm text-red-500">{error}</p>}
 

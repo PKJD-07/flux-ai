@@ -5,7 +5,7 @@ import { Button } from '../components/ui/Button';
 import { Card } from '../components/ui/Card';
 import { AskFluxChat } from '../components/ask-flux/AskFluxChat';
 import { useAppStore } from '../store/useAppStore';
-import { formatINR } from '../utils/format';
+import { formatINR, formatPercent } from '../utils/format';
 import { dashboardApi } from '../services/api';
 import type { DashboardSummary } from '../types';
 
@@ -129,7 +129,7 @@ export function AskFlux() {
             <div>
               <p className="text-sm font-medium text-gray-500 dark:text-gray-400">Savings Rate</p>
               <p className="text-2xl font-bold text-indigo-500 mt-1">
-                {summary ? summary.savings_rate : isLoadingSummary ? '...' : '0%'}
+                {summary ? formatPercent(summary.savings_rate) : isLoadingSummary ? '...' : '0%'}
               </p>
             </div>
             <div className="p-3 bg-indigo-50 dark:bg-indigo-900/20 rounded-lg">

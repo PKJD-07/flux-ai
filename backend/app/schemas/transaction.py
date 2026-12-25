@@ -28,6 +28,8 @@ class TransactionCreate(BaseModel):
         # The form always sends a frequency; keeping it would turn this into a series
         if not self.is_recurring:
             self.recurring_frequency = None
+        elif not self.recurring_frequency:
+            raise ValueError("recurring_frequency is required for a recurring transaction")
         return self
 
 

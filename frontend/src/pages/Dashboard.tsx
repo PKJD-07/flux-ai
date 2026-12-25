@@ -103,12 +103,13 @@ export function Dashboard() {
   const prevIncome = parseFloat(compareMonths?.month1_income || '0');
   const currIncome = parseFloat(compareMonths?.month2_income || '0');
   const incomeDelta = currIncome - prevIncome;
-  const incomeDeltaPct = prevIncome > 0 ? (incomeDelta / prevIncome) * 100 : 0;
+  // No percentage when there is nothing to compare with
+  const incomePct = prevIncome > 0 ? ` (${incomeDelta >= 0 ? '+' : ''}${((incomeDelta / prevIncome) * 100).toFixed(1)}%)` : '';
 
   const prevExpenses = parseFloat(compareMonths?.month1_total || '0');
   const currExpenses = parseFloat(compareMonths?.month2_total || '0');
   const expenseDelta = currExpenses - prevExpenses;
-  const expenseDeltaPct = prevExpenses > 0 ? (expenseDelta / prevExpenses) * 100 : 0;
+  const expensePct = prevExpenses > 0 ? ` (${expenseDelta >= 0 ? '+' : ''}${((expenseDelta / prevExpenses) * 100).toFixed(1)}%)` : '';
 
   return (
     <motion.div
@@ -152,27 +153,24 @@ export function Dashboard() {
         <StatCard
           title="Income"
           value={formatINR(income)}
-          prefix="₹"
           icon={<div className="w-6 h-6 bg-green-500 rounded-lg flex items-center justify-center"><svg className="w-4 h-4 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8c1.11 0 2.08.402 2.599 1M12 8V7m0 1v8m0 0v1m0-1c-1.11 0-2.08-.402-2.599-1M21 12a9 9 0 11-18 0 9 9 0 0118 0z" /></svg></div>}
           trend={{
-            value: `${incomeDelta >= 0 ? '+' : ''}${formatINR(incomeDelta)} (${incomeDeltaPct >= 0 ? '+' : ''}${incomeDeltaPct.toFixed(1)}%) vs last month`,
+            value: `${incomeDelta >= 0 ? '+' : ''}${formatINR(incomeDelta)}${incomePct} vs last month`,
             isPositive: incomeDelta >= 0,
           }}
         />
         <StatCard
           title="Expenses"
           value={formatINR(expenses)}
-          prefix="₹"
           icon={<div className="w-6 h-6 bg-red-500 rounded-lg flex items-center justify-center"><svg className="w-4 h-4 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M20 7H4a2 2 0 01-2-2V5a2 2 0 012-2h16a2 2 0 012 2v2a2 2 0 01-2 2m-5 9a2 2 0 01-2-2v-2a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2z" /><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 12v4m0 4h.01" /></svg></div>}
           trend={{
-            value: `${expenseDelta >= 0 ? '+' : ''}${formatINR(expenseDelta)} (${expenseDeltaPct >= 0 ? '+' : ''}${expenseDeltaPct.toFixed(1)}%)`,
+            value: `${expenseDelta >= 0 ? '+' : ''}${formatINR(expenseDelta)}${expensePct}`,
             isPositive: expenseDelta <= 0,
           }}
         />
         <StatCard
           title="Savings"
           value={formatINR(savings)}
-          prefix="₹"
           icon={<div className="w-6 h-6 bg-blue-500 rounded-lg flex items-center justify-center"><svg className="w-4 h-4 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8c1.11 0 2.08.402 2.599 1M12 8V7m0 1v8m0 0v1m0-1c-1.11 0-2.08-.402-2.599-1M21 12a9 9 0 11-18 0 9 9 0 0118 0z" /></svg></div>}
         />
         <StatCard

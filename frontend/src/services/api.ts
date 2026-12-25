@@ -25,10 +25,19 @@ const api = axios.create({
 
 api.interceptors.response.use(
   (response) => response,
-  (error) => {
+  async (error) => {
     console.error('API Error:', error.response?.data || error.message);
     // Screens show error.message, so put the backend's own message there
-    const detail = error.response?.data?.detail;
+    let data = error.response?.data;
+    // Downloads ask for a blob, so their error body has to be read out of it
+    if (data instanceof Blob) {
+      try {
+        data = JSON.parse(await data.text());
+      } catch {
+        data = undefined; // not JSON, keep the fallback message
+      }
+    }
+    const detail = data?.detail;
     if (typeof detail === 'string') {
       error.message = detail;
     } else if (Array.isArray(detail)) {
@@ -51,9 +60,18 @@ export const transactionApi = {
   get: (id: string) =>
     api.get<Transaction>(`/transactions/${id}`),
 
+  topUpRecurring: () =>
+    api.post<{ created: number }>('/transactions/recurring/top-up'),
+
+  pauseSeries: (id: string) =>
+    api.post(`/transactions/${id}/pause`),
+
+  resumeSeries: (id: string) =>
+    api.post(`/transactions/${id}/resume`),
+
   create: (data: Omit<Transaction, 'id' | 'is_recurring' | 'recurring_frequency' | 'recurring_parent_id'> & {
     is_recurring?: boolean;
-    recurring_frequency?: string;
+    recurring_frequency?: string | null;
   }) =>
     api.post<Transaction>('/transactions', data),
 
@@ -65,6 +83,10 @@ export const transactionApi = {
 
   restore: (id: string) =>
     api.post<Transaction>(`/transactions/${id}/restore`),
+
+  // Only works on a transaction that is already in the trash
+  deletePermanently: (id: string) =>
+    api.delete(`/transactions/${id}/permanent`),
 
   listTrash: (filters: TransactionFilters = {}) =>
     api.get<PaginatedResponse<Transaction>>('/transactions/trash', { params: filters }),
@@ -160,6 +182,17 @@ export const importExportApi = {
     });
   },
 };
+
+export async function downloadTransactionsCsv() {
+  const res = await importExportApi.exportCsv();
+  const url = URL.createObjectURL(new Blob([res.data], { type: 'text/csv;charset=utf-8;' }));
+  const link = document.createElement('a');
+  link.href = url;
+  // en-CA gives YYYY-MM-DD
+  link.download = `transactions-${new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' })}.csv`;
+  link.click();
+  URL.revokeObjectURL(url);
+}
 
 export const receiptApi = {
   upload: (transactionId: string, file: File) => {

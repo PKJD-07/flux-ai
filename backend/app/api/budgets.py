@@ -34,7 +34,7 @@ async def get_budgets(
     month: int = Query(..., ge=1, le=12),
     year: int = Query(..., ge=2000, le=2100),
     user_id: str = Depends(get_current_user_id),
-    db: AsyncSession = Depends(get_db),
+    db: AsyncSession = Depends(get_db, scope="function"),
 ):
     return await compute_budget_progress(db, user_id, month, year)
 
@@ -43,7 +43,7 @@ async def get_budgets(
 async def create_budget(
     data: BudgetCreate,
     user_id: str = Depends(get_current_user_id),
-    db: AsyncSession = Depends(get_db),
+    db: AsyncSession = Depends(get_db, scope="function"),
 ):
     budget = await upsert_budget(db, user_id, data.category_id, data.month, data.year, data.monthly_limit)
     return BudgetOut.model_validate(budget)
@@ -53,7 +53,7 @@ async def create_budget(
 async def get_budget(
     budget_id: UUIDStr,
     user_id: str = Depends(get_current_user_id),
-    db: AsyncSession = Depends(get_db),
+    db: AsyncSession = Depends(get_db, scope="function"),
 ):
     budget = (
         await db.execute(
@@ -70,7 +70,7 @@ async def update_budget(
     budget_id: UUIDStr,
     data: BudgetUpdate,
     user_id: str = Depends(get_current_user_id),
-    db: AsyncSession = Depends(get_db),
+    db: AsyncSession = Depends(get_db, scope="function"),
 ):
     budget = (
         await db.execute(
@@ -92,7 +92,7 @@ async def update_budget(
 async def delete_budget(
     budget_id: UUIDStr,
     user_id: str = Depends(get_current_user_id),
-    db: AsyncSession = Depends(get_db),
+    db: AsyncSession = Depends(get_db, scope="function"),
 ):
     await soft_delete_budget(db, user_id, budget_id)
 
@@ -101,7 +101,7 @@ async def delete_budget(
 async def restore_budget_endpoint(
     budget_id: UUIDStr,
     user_id: str = Depends(get_current_user_id),
-    db: AsyncSession = Depends(get_db),
+    db: AsyncSession = Depends(get_db, scope="function"),
 ):
     budget = await restore_budget(db, user_id, budget_id)
     return BudgetOut.model_validate(budget)

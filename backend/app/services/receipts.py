@@ -120,6 +120,13 @@ async def get_receipts_for_transaction(
     return list(receipts)
 
 
+def remove_receipt_file(stored_name: str) -> None:
+    try:
+        os.remove(os.path.join(get_settings().receipts_dir, stored_name))
+    except FileNotFoundError:
+        pass
+
+
 async def delete_receipt(
     db: AsyncSession,
     receipt_id: str,
@@ -137,13 +144,7 @@ async def delete_receipt(
     if not receipt:
         return False
 
-    # Delete physical file
-    settings = get_settings()
-    file_path = os.path.join(settings.receipts_dir, receipt.file_path)
-    try:
-        os.remove(file_path)
-    except FileNotFoundError:
-        pass
+    remove_receipt_file(receipt.file_path)
 
     # Delete record
     await db.delete(receipt)

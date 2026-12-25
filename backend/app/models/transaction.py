@@ -1,7 +1,9 @@
 import decimal
 from datetime import datetime, date
+
+DateType = date
 import sqlalchemy as sa
-from sqlalchemy import String, DECIMAL, Boolean, Date, ForeignKey, CheckConstraint, Text, TIMESTAMP, Index, func
+from sqlalchemy import String, DECIMAL, Boolean, Date, ForeignKey, CheckConstraint, Text, TIMESTAMP, Index, UniqueConstraint, func
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 from sqlalchemy.dialects.postgresql import UUID
 from app.database import Base, new_id
@@ -22,6 +24,9 @@ class Transaction(Base):
     is_recurring: Mapped[bool] = mapped_column(Boolean, default=False, server_default=sa.false())
     recurring_frequency: Mapped[str | None] = mapped_column(String(20))
     recurring_parent_id: Mapped[str | None] = mapped_column(UUID(as_uuid=False), ForeignKey("transactions.id"))
+    # The date the series scheduled this row for. Set only on generated rows,
+    # and unchanged when the row is moved to another day.
+    occurrence_date: Mapped[DateType | None] = mapped_column(Date)
     deleted_at: Mapped[datetime | None] = mapped_column(TIMESTAMP(timezone=True))
     created_at: Mapped[datetime] = mapped_column(TIMESTAMP(timezone=True), server_default=func.now())
     updated_at: Mapped[datetime] = mapped_column(TIMESTAMP(timezone=True), server_default=func.now(), onupdate=func.now())
@@ -34,5 +39,6 @@ class Transaction(Base):
         CheckConstraint("type IN ('income','expense')", name="ck_transaction_type"),
         Index("ix_tx_user_date", "user_id", "date"),
         Index("ix_tx_user_category", "user_id", "category_id"),
+        UniqueConstraint("recurring_parent_id", "occurrence_date", name="uq_tx_parent_occurrence"),
         Index("ix_tx_user_recurring", "user_id", "is_recurring"),
     )
