@@ -10,6 +10,9 @@
     "test": "vitest"
   },
   "dependencies": {
+    "@fontsource-variable/inter": "^6.0.0",
+    "@fontsource-variable/jetbrains-mono": "^6.0.0",
+    "@fontsource-variable/space-grotesk": "^6.0.0",
     "axios": "^1.7.0",
     "date-fns": "^4.4.0",
     "framer-motion": "^11.3.0",

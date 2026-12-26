@@ -69,7 +69,7 @@ export function AccountSettings() {
           />
         </label>
         <Button
-          variant="outline"
+          variant="surface"
           onClick={deleteAccount}
           disabled={confirmText !== 'DELETE' || busy}
           leftIcon={<Trash2 className="w-4 h-4 text-red-500" />}

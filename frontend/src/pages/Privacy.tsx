@@ -64,7 +64,7 @@ export function Privacy() {
         <p className="text-sm">
           <Link to="/terms" className="underline">Terms</Link>
           {' · '}
-          <Link to="/" className="underline">Back to Flux</Link>
+          <Link to="/" className="underline">Back to Flux AI</Link>
         </p>
       </article>
     </div>

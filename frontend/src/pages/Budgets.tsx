@@ -256,7 +256,7 @@ export function Budgets() {
 
       {/* Status Summary */}
       <div className="grid gap-4 sm:grid-cols-3">
-        <Card className="bg-green-50 dark:bg-green-900/20 border-green-200 dark:border-green-800">
+        <Card className="bg-green-50 dark:bg-green-900/20 !border-green-200 dark:!border-green-800">
           <div className="flex items-center gap-3">
             <div className="p-3 bg-green-100 dark:bg-green-900/30 rounded-lg">
               <CheckCircle className="w-5 h-5 text-green-500" />
@@ -268,7 +268,7 @@ export function Budgets() {
           </div>
         </Card>
 
-        <Card className="bg-amber-50 dark:bg-amber-900/20 border-amber-200 dark:border-amber-800">
+        <Card className="bg-amber-50 dark:bg-amber-900/20 !border-amber-200 dark:!border-amber-800">
           <div className="flex items-center gap-3">
             <div className="p-3 bg-amber-100 dark:bg-amber-900/30 rounded-lg">
               <AlertTriangle className="w-5 h-5 text-amber-500" />

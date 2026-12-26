@@ -20,7 +20,7 @@ def install_security(app: FastAPI):
         request_id = uuid.uuid4().hex[:12]
         # The session is a cookie, so a change must come from our own pages
         if request.method not in SAFE_METHODS and request.headers.get("origin") not in settings.allowed_origins:
-            response = JSONResponse({"detail": "This request did not come from the Flux website."}, 403)
+            response = JSONResponse({"detail": "This request did not come from the Flux AI website."}, 403)
         else:
             try:
                 response = await call_next(request)

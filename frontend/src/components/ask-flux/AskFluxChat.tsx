@@ -234,10 +234,10 @@ export function AskFluxChat({ month, year }: AskFluxChatProps) {
             {SUGGESTED_QUESTIONS.map((question, index) => (
               <Button
                 key={index}
-                variant="outline"
+                variant="surface"
                 size="sm"
                 onClick={() => send(question)}
-                className="text-xs h-auto px-3 py-1.5 text-left"
+                className="h-auto px-3 py-1.5 text-left normal-case"
               >
                 {question}
               </Button>

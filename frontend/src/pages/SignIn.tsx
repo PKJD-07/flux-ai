@@ -88,7 +88,7 @@ export function SignIn() {
     <div className="min-h-screen flex items-center justify-center p-4 bg-gray-50 dark:bg-gray-900">
       <div className="w-full max-w-sm bg-white dark:bg-gray-800 rounded-xl border border-gray-200 dark:border-gray-700 p-8 space-y-5 text-center">
         <div>
-          <h1 className="text-2xl font-bold text-gray-900 dark:text-gray-100">Flux</h1>
+          <h1 className="text-2xl font-bold text-gray-900 dark:text-gray-100">Flux AI</h1>
           <p className="text-gray-500 dark:text-gray-400 mt-1">Track your money in rupees.</p>
         </div>
 

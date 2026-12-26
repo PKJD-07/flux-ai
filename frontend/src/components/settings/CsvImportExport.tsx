@@ -152,7 +152,7 @@ export function CsvImportExport() {
             <FileText className="w-12 h-12 mx-auto text-gray-400 dark:text-gray-500 mb-4" />
             <p className="text-gray-600 dark:text-gray-400 mb-2">Choose a CSV file to import</p>
             <p className="text-sm text-gray-500 dark:text-gray-500 mb-4">Supports date, type, amount, category, description, payment_method, notes</p>
-            <Button variant="outline" onClick={() => document.getElementById('csv-import')?.click()}>
+            <Button variant="surface" onClick={() => document.getElementById('csv-import')?.click()}>
               <Upload className="w-4 h-4 mr-2" />
               Choose File
             </Button>
@@ -293,7 +293,7 @@ export function CsvImportExport() {
               </ul>
             )}
             <div className="flex justify-center gap-3">
-              <Button variant="outline" onClick={handleReset}>
+              <Button variant="surface" onClick={handleReset}>
                 Import Another File
               </Button>
               <Button onClick={handleReset}>

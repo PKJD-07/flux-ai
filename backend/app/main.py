@@ -20,7 +20,7 @@ async def lifespan(app: FastAPI):
 
 
 app = FastAPI(
-    title="Flux Expense",
+    title="Flux AI",
     version="1.0.0",
     lifespan=lifespan,
     # The API docs are for development only

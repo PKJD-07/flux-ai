@@ -10,6 +10,7 @@ declare module 'react-dom/client' {
 }
 
 interface ImportMetaEnv {
+  readonly DEV: boolean;
   readonly VITE_API_BASE: string;
   readonly VITE_GOOGLE_CLIENT_ID?: string;
 }

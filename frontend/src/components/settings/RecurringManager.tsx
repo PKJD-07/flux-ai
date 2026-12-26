@@ -288,16 +288,16 @@ export function RecurringManager() {
                 )}
 
                 <div className="flex items-center gap-2 pt-3 border-t border-gray-200 dark:border-gray-700">
-                  <Button variant="outline" size="sm" onClick={() => { setFormError(null); setEditing(s); }}>
+                  <Button variant="surface" size="sm" onClick={() => { setFormError(null); setEditing(s); }}>
                     <Edit className="w-4 h-4 mr-1" />
                     Edit Series
                   </Button>
                   {s.paused ? (
-                    <Button variant="outline" size="sm" onClick={() => handleResumeSeries(s.id)}>
+                    <Button variant="surface" size="sm" onClick={() => handleResumeSeries(s.id)}>
                       Resume Series
                     </Button>
                   ) : (
-                    <Button variant="outline" size="sm" onClick={() => handlePauseSeries(s.id)}>
+                    <Button variant="surface" size="sm" onClick={() => handlePauseSeries(s.id)}>
                       Pause Series
                     </Button>
                   )}

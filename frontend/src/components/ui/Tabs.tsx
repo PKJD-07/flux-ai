@@ -30,7 +30,7 @@ interface TabsListProps {
 
 export function TabsList({ children, className = '' }: TabsListProps) {
   return (
-    <div className={`flex border-b border-gray-200 dark:border-gray-700 ${className}`}>
+    <div className={`flex border-b border-line ${className}`}>
       {children}
     </div>
   );
@@ -55,10 +55,10 @@ export function TabsTrigger({ value, children, className = '', disabled = false 
     <button
       onClick={() => !disabled && context.onValueChange(value)}
       disabled={disabled}
-      className={`flex items-center justify-center py-3 px-4 text-sm font-medium transition-all border-b-2 -mb-px ${
+      className={`flex items-center justify-center py-3 px-4 font-mono text-[11px] uppercase tracking-wider transition-colors border-b-2 -mb-px ${
         isActive
-          ? 'border-indigo-500 text-indigo-600 dark:text-indigo-400'
-          : 'border-transparent text-gray-500 hover:text-gray-700 dark:text-gray-400 dark:hover:text-gray-200'
+          ? 'border-accent text-accent'
+          : 'border-transparent text-ink-2 hover:text-ink'
       } ${disabled ? 'opacity-50 cursor-not-allowed' : ''} ${className}`}
     >
       {children}

@@ -1,11 +1,10 @@
-import { useEffect } from 'react';
+import { lazy, Suspense, useEffect } from 'react';
 import { Routes, Route, Outlet, Navigate, useLocation } from 'react-router-dom';
-import { authApi, transactionApi } from './services/api';
-import { Header } from './components/layout/Header';
-import { Sidebar } from './components/layout/Sidebar';
+import { authApi } from './services/api';
+import { AppShell } from './components/layout/AppShell';
 import { Button } from './components/ui/Button';
+import { Skeleton } from './components/ui/Skeleton';
 import { useTheme } from './hooks/useTheme';
-import { useAppStore } from './store/useAppStore';
 import { useAuthStore } from './store/useAuthStore';
 
 // Everything inside needs a signed-in user
@@ -18,9 +17,13 @@ function RequireAuth() {
   }
   if (status === 'signedIn') return <Outlet />;
   return (
-    <div className="min-h-screen flex flex-col items-center justify-center gap-4 bg-gray-50 dark:bg-gray-900 text-gray-500 dark:text-gray-400">
+    <div className="flex min-h-screen flex-col items-center justify-center gap-4 p-4 text-ink-2">
       {status === 'loading' ? (
-        <p>Loading...</p>
+        <div className="w-full max-w-sm space-y-3" role="status" aria-label="Loading">
+          <Skeleton className="h-4 w-24" />
+          <Skeleton className="h-10 w-64" />
+          <Skeleton className="h-40 w-full" />
+        </div>
       ) : (
         <>
           <p>Could not reach the server.</p>
@@ -31,36 +34,15 @@ function RequireAuth() {
   );
 }
 
-function Layout() {
-  const { sidebarOpen } = useAppStore();
-
-  // The daily job may not have run, so catch up recurring rows. The server does this once a day.
-  useEffect(() => {
-    transactionApi.topUpRecurring().catch(() => {}); // the app works without it
-  }, []);
-
-  return (
-    <div className="min-h-screen bg-gray-50 dark:bg-gray-900 transition-colors duration-200">
-      <Header onMenuToggle={() => useAppStore.getState().toggleSidebar()} />
-      <Sidebar />
-      <main
-        className={`transition-all duration-300 lg:pl-64 ${
-          sidebarOpen ? 'lg:ml-0' : 'lg:ml-0'
-        }`}
-      >
-        <div className="p-4 lg:p-6 pt-20 lg:pt-6">
-          <Outlet />
-        </div>
-      </main>
-    </div>
-  );
-}
-
 // Page components
 import { Dashboard, Transactions, Budgets, AskFlux, Settings } from './pages';
 import { SignIn } from './pages/SignIn';
 import { Privacy } from './pages/Privacy';
 import { Terms } from './pages/Terms';
+import { ComingNext } from './pages/ComingNext';
+
+// The component gallery exists only on the dev server, not in the built app
+const UiPreview = import.meta.env.DEV ? lazy(() => import('./pages/UiPreview')) : null;
 
 function App() {
   useTheme(); // here, so the sign-in and privacy pages follow the theme too
@@ -99,13 +81,26 @@ function App() {
       <Route path="/signin" element={<SignIn />} />
       <Route path="/privacy" element={<Privacy />} />
       <Route path="/terms" element={<Terms />} />
+      {UiPreview && (
+        <Route element={<AppShell />}>
+          <Route path="/dev/ui" element={<Suspense fallback={null}><UiPreview /></Suspense>} />
+        </Route>
+      )}
       <Route element={<RequireAuth />}>
-        <Route element={<Layout />}>
+        <Route element={<AppShell />}>
           <Route path="/" element={<Dashboard />} />
           <Route path="/transactions" element={<Transactions />} />
           <Route path="/budgets" element={<Budgets />} />
           <Route path="/ask-flux" element={<AskFlux />} />
           <Route path="/settings" element={<Settings />} />
+          <Route path="/overview" element={<Navigate to="/" replace />} />
+          <Route path="/income" element={<ComingNext label="Finances" title="Income" />} />
+          <Route path="/expenses" element={<ComingNext label="Finances" title="Expenses" />} />
+          <Route path="/cash-flow" element={<ComingNext label="Finances" title="Cash Flow" />} />
+          <Route path="/savings" element={<ComingNext label="Finances" title="Savings" />} />
+          <Route path="/goals" element={<ComingNext label="Planning" title="Goals" />} />
+          <Route path="/learn" element={<ComingNext label="Planning" title="Learn" />} />
+          <Route path="/accounts" element={<ComingNext label="Tools" title="Accounts" />} />
         </Route>
       </Route>
       <Route path="*" element={<Navigate to="/" replace />} />

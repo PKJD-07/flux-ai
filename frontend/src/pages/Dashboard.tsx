@@ -4,7 +4,7 @@ import { ChevronLeft, ChevronRight, Calendar } from 'lucide-react';
 import { formatINR, formatPercent } from '../utils/format';
 import { useAppStore } from '../store/useAppStore';
 import { useDashboard } from '../hooks/useDashboard';
-import { StatCard } from '../components/dashboard/StatCard';
+import { StatCard } from '../components/ui/StatCard';
 import { SpendingByCategory } from '../components/dashboard/SpendingByCategory';
 import { TrendLine } from '../components/dashboard/TrendLine';
 import { BudgetProgress } from '../components/dashboard/BudgetProgress';
@@ -64,7 +64,7 @@ export function Dashboard() {
             </span>
           </div>
         </div>
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
           {[1, 2, 3, 4].map((i) => (
             <div key={i} className="bg-white dark:bg-gray-800 rounded-xl p-6 border border-gray-200 dark:border-gray-700 animate-pulse">
               <div className="h-4 bg-gray-200 dark:bg-gray-700 rounded w-1/4 mb-2" />
@@ -149,7 +149,7 @@ export function Dashboard() {
       </div>
 
       {/* Summary Cards */}
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <StatCard
           title="Income"
           value={formatINR(income)}

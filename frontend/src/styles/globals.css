@@ -2,21 +2,124 @@
 @tailwind components;
 @tailwind utilities;
 
+/* Design tokens. Dark is the default. Every text colour is at least 4.5:1 on all four backgrounds. */
 :root {
-  --bg: #f9fafb;
-  --fg: #111827;
-  --card-bg: #ffffff;
-  --border: #e5e7eb;
+  color-scheme: dark;
+
+  --flux-bg: #0D0C0A;
+  --flux-surface: #141210;
+  --flux-surface-el: #1C1917;
+  --flux-surface-hi: #232018;
+
+  --flux-border: rgba(245, 236, 210, 0.055);
+  --flux-border-em: rgba(245, 236, 210, 0.11);
+  --flux-border-strong: rgba(245, 236, 210, 0.22);
+
+  --flux-text: #ECE4CC;
+  --flux-text-secondary: #A89F92;
+  --flux-text-muted: #918A80;
+  --flux-text-dim: #2C2926; /* decoration only, never for text */
+
+  --flux-accent: #FF5E14;
+  --flux-accent-soft: rgba(255, 94, 20, 0.12);
+  --flux-accent-glow: rgba(255, 94, 20, 0.30);
+  --flux-on-accent: #0D0C0A; /* text on an accent button */
+
+  --flux-income: #1ED898;
+  --flux-income-soft: rgba(30, 216, 152, 0.09);
+
+  --flux-expense: #EF5236;
+  --flux-expense-soft: rgba(239, 82, 54, 0.09);
+
+  --flux-savings: #28C4A4;
+  --flux-savings-soft: rgba(40, 196, 164, 0.09);
+
+  --flux-warning: #E8A820;
+  --flux-warning-soft: rgba(232, 168, 32, 0.09);
+
+  --flux-critical: #E75666;
+  --flux-critical-soft: rgba(224, 36, 56, 0.10);
+  --flux-critical-fill: #E02438; /* danger button background */
+
+  --flux-ai: #F0C830;
+  --flux-ai-soft: rgba(240, 200, 48, 0.10);
+
+  --flux-3d-shadow: rgba(0, 0, 0, 0.68);
+  --flux-3d-highlight: rgba(245, 236, 210, 0.07);
+
+  --flux-glow: radial-gradient(ellipse 130% 70% at 65% 10%, rgba(255, 94, 20, 0.032), transparent 62%);
 }
 
-:root[data-theme="dark"] {
-  --bg: #0f172a;
-  --fg: #f1f5f9;
-  --card-bg: #1e293b;
-  --border: #334155;
+/* Light theme: warm ivory, not an inversion of dark */
+:root.light {
+  color-scheme: light;
+
+  --flux-bg: #F5EFE0;
+  --flux-surface: #FDFAF0;
+  --flux-surface-el: #EEE8D4;
+  --flux-surface-hi: #E3DCCA;
+
+  --flux-border: rgba(42, 30, 8, 0.07);
+  --flux-border-em: rgba(42, 30, 8, 0.14);
+  --flux-border-strong: rgba(42, 30, 8, 0.26);
+
+  --flux-text: #1A1610;
+  --flux-text-secondary: #5C5044;
+  --flux-text-muted: #675F54;
+  --flux-text-dim: #C8BFB0;
+
+  --flux-accent: #885406;
+  --flux-accent-soft: rgba(136, 84, 6, 0.10);
+  --flux-accent-glow: rgba(136, 84, 6, 0.22);
+  --flux-on-accent: #FFFFFF;
+
+  --flux-income: #076D48;
+  --flux-income-soft: rgba(7, 109, 72, 0.10);
+
+  --flux-expense: #AE3426;
+  --flux-expense-soft: rgba(174, 52, 38, 0.10);
+
+  --flux-savings: #076D5E;
+  --flux-savings-soft: rgba(7, 109, 94, 0.10);
+
+  --flux-warning: #845606;
+  --flux-warning-soft: rgba(132, 86, 6, 0.10);
+
+  --flux-critical: #B82030;
+  --flux-critical-soft: rgba(184, 32, 48, 0.10);
+  --flux-critical-fill: #B82030;
+
+  --flux-ai: #885507;
+  --flux-ai-soft: rgba(136, 85, 7, 0.08);
+
+  --flux-3d-shadow: rgba(30, 20, 4, 0.20);
+  --flux-3d-highlight: rgba(255, 252, 240, 0.80);
+
+  --flux-glow: radial-gradient(ellipse 130% 70% at 35% 8%, rgba(184, 114, 8, 0.038), transparent 62%);
 }
 
-body {
-  background-color: var(--bg);
-  color: var(--fg);
+@layer base {
+  body {
+    @apply bg-bg font-sans text-sm text-ink antialiased;
+    background-image: var(--flux-glow);
+    background-attachment: fixed;
+  }
+
+  h1, h2, h3 {
+    @apply font-display;
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--flux-accent);
+    outline-offset: 2px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0s !important;
+    scroll-behavior: auto !important;
+  }
 }

@@ -230,12 +230,12 @@ export function Transactions() {
         <div className="flex items-center gap-3">
           {!showTrash && (
             <>
-              <Button variant="outline" onClick={handleExport} title="Export all transactions as CSV">
+              <Button variant="surface" onClick={handleExport} title="Export all transactions as CSV">
                 <Download className="w-4 h-4 mr-2" />
                 Export
               </Button>
               <Button
-                variant="outline"
+                variant="surface"
                 onClick={() => navigate('/settings', { state: { tab: 'import-export' } })}
                 title="Import CSV"
               >

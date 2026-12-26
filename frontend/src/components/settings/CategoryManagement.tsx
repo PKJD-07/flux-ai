@@ -313,7 +313,7 @@ export function CategoryManagement({ categories, onCategoriesChange }: CategoryM
             {showTrash ? 'No trashed categories' : 'No categories found'}
           </p>
           {!showTrash && (
-            <Button variant="outline" className="mt-4" onClick={handleNewCategory}>
+            <Button variant="surface" className="mt-4" onClick={handleNewCategory}>
               <Plus className="w-4 h-4 mr-2" />
               Create First Category
             </Button>

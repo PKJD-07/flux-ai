@@ -7,10 +7,6 @@ interface AppState {
   toggleTheme: () => void;
   setTheme: (theme: 'light' | 'dark') => void;
 
-  sidebarOpen: boolean;
-  toggleSidebar: () => void;
-  setSidebarOpen: (open: boolean) => void;
-
   // Period for dashboard and other pages
   periodMonth: number;
   periodYear: number;
@@ -25,14 +21,10 @@ interface AppState {
 export const useAppStore = create<AppState>()(
   persist(
     (set) => ({
-      theme: 'light',
+      theme: 'dark',
       toggleTheme: () =>
         set((state) => ({ theme: state.theme === 'light' ? 'dark' : 'light' })),
       setTheme: (theme) => set({ theme }),
-
-      sidebarOpen: true,
-      toggleSidebar: () => set((state) => ({ sidebarOpen: !state.sidebarOpen })),
-      setSidebarOpen: (sidebarOpen) => set({ sidebarOpen }),
 
       // Period for dashboard and other pages
       periodMonth: new Date().getMonth() + 1,
@@ -46,9 +38,14 @@ export const useAppStore = create<AppState>()(
     }),
     {
       name: 'flux-app-storage',
+      version: 1,
+      // Version 0 saved 'light' even when nobody had chosen it, so start those on dark
+      migrate: (saved, version) => {
+        const state = saved as AppState;
+        return version < 1 ? { ...state, theme: 'dark' as const } : state;
+      },
       partialize: (state) => ({
         theme: state.theme,
-        sidebarOpen: state.sidebarOpen,
         periodMonth: state.periodMonth,
         periodYear: state.periodYear,
       }),

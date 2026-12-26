@@ -111,7 +111,7 @@ async def ask_flux(
                 {
                     "role": "system",
                     "content": (
-                        "You are Flux, a personal-finance assistant. "
+                        "You are Flux AI, a personal-finance assistant. "
                         "You receive PRE-COMPUTED numbers only. Never do arithmetic. "
                         "Phrase a concise natural-language answer."
                     ),
@@ -204,7 +204,7 @@ async def get_insights(
                 {
                     "role": "system",
                     "content": (
-                        "You are Flux, a personal-finance assistant. "
+                        "You are Flux AI, a personal-finance assistant. "
                         "Rephrase each sentence in a friendly, conversational tone, "
                         "under 2 sentences each. Keep every number and name. "
                         'Reply with JSON like {"sentences": ["..."]}, in the same order.'
