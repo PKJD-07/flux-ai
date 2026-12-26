@@ -16,10 +16,10 @@ class TransactionCreate(BaseModel):
     amount: Decimal = Field(gt=0)
     type: str = Field(pattern="^(income|expense)$")
     category_id: UUIDStr
-    description: str | None = None
+    description: str | None = Field(default=None, max_length=500)
     date: DateType
-    payment_method: str | None = None
-    notes: str | None = None
+    payment_method: str | None = Field(default=None, max_length=50)
+    notes: str | None = Field(default=None, max_length=2000)
     is_recurring: bool = False
     recurring_frequency: str | None = Field(default=None, pattern="^(weekly|monthly|quarterly|yearly)$")
 
@@ -37,10 +37,10 @@ class TransactionUpdate(BaseModel):
     amount: Optional[Decimal] = Field(default=None, gt=0)
     type: Optional[str] = Field(default=None, pattern="^(income|expense)$")
     category_id: Optional[UUIDStr] = None
-    description: Optional[str] = None
+    description: Optional[str] = Field(default=None, max_length=500)
     date: Optional[DateType] = None
-    payment_method: Optional[str] = None
-    notes: Optional[str] = None
+    payment_method: Optional[str] = Field(default=None, max_length=50)
+    notes: Optional[str] = Field(default=None, max_length=2000)
     is_recurring: Optional[bool] = None
     recurring_frequency: Optional[str] = Field(default=None, pattern="^(weekly|monthly|quarterly|yearly)$")
 

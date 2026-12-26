@@ -48,7 +48,7 @@ class TransactionFilters:
 
 
 async def create_transaction(db, user_id, data: dict) -> Transaction:
-    await get_active_category(db, user_id, data["category_id"])
+    await get_active_category(db, user_id, data["category_id"], data["type"])
     tx = Transaction(
         user_id=user_id,
         amount=data["amount"],

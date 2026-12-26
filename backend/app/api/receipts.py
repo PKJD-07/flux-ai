@@ -1,9 +1,11 @@
 import os
 from fastapi import APIRouter, Depends, File, HTTPException, UploadFile
 from fastapi.responses import FileResponse
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.deps import get_current_user_id, get_db
+from app.models.transaction import Transaction
 from app.services.receipts import (
     save_receipt,
     get_receipt,
@@ -34,8 +36,8 @@ async def upload_receipt(
             "file_size": receipt.file_size,
             "created_at": receipt.created_at.isoformat(),
         }
-    except ValueError as e:
-        raise HTTPException(status_code=404, detail=str(e))
+    except ValueError:  # the service raises it only for a transaction that is not yours
+        raise HTTPException(status_code=404, detail="Transaction not found")
 
 
 @router.get("/{receipt_id}")
@@ -67,6 +69,11 @@ async def list_receipts_for_transaction(
     user_id: str = Depends(get_current_user_id),
     db: AsyncSession = Depends(get_db, scope="function"),
 ):
+    owned = await db.scalar(
+        select(Transaction.id).where(Transaction.id == transaction_id, Transaction.user_id == user_id)
+    )
+    if not owned:
+        raise HTTPException(status_code=404, detail="Transaction not found")
     receipts = await get_receipts_for_transaction(db, transaction_id, user_id)
     return [
         {

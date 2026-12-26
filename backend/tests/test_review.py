@@ -3,13 +3,11 @@ import subprocess
 import sys
 from datetime import date, timedelta
 
-import httpx
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.database import engine
 from app.dates import today_ist
-from app.main import app
 from app.tasks.recurring_generator import top_up_all
 from tests.test_api import add_transaction, category_id
 from tests.test_fixes import new_category, upload
@@ -113,17 +111,16 @@ async def test_deleting_a_category_pauses_its_series(client, set_today):
     assert (await client.post(f"/transactions/{series_id}/resume")).status_code == 204
 
 
-async def test_a_failed_save_is_not_reported_as_saved(client, monkeypatch):
+async def test_a_failed_save_is_not_reported_as_saved(client, make_client, monkeypatch):
     food = await category_id(client, "Food")
 
     async def fail(self):
         raise RuntimeError("database went away")
 
     monkeypatch.setattr(AsyncSession, "commit", fail)
-    transport = httpx.ASGITransport(app=app, raise_app_exceptions=False)
-    async with httpx.AsyncClient(transport=transport, base_url="http://test/api/v1") as c:
-        body = {"amount": "1", "type": "expense", "category_id": food, "date": "2026-08-10"}
-        assert (await c.post("/transactions", json=body)).status_code == 500
+    c = make_client(raise_app_exceptions=False)
+    body = {"amount": "1", "type": "expense", "category_id": food, "date": "2026-08-10"}
+    assert (await c.post("/transactions", json=body)).status_code == 500
 
 
 async def test_import_rejects_extra_cells_and_matches_categories_by_any_case(client):

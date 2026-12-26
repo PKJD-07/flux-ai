@@ -9,7 +9,7 @@ from pydantic import BaseModel, ConfigDict
 from app.api.deps import get_current_user_id, get_db
 from app.schemas.common import UUIDStr
 from app.schemas.transaction import TransactionCreate, TransactionUpdate, TransactionOut, TransactionPage
-from app.services.categories import get_active_category, get_own_category
+from app.services.categories import check_kind, get_active_category, get_own_category
 from app.services.transactions import (
     create_transaction,
     soft_delete_transaction,
@@ -59,6 +59,17 @@ async def _get_series(db: AsyncSession, user_id: str, tx_id: str) -> RecurringSe
     if not series:
         raise HTTPException(status_code=404, detail="Recurring series not found")
     return series
+
+
+async def _check_category_change(db: AsyncSession, user_id: str, current, changes: dict):
+    """Check an edit to the category or type of a transaction or series."""
+    category_id = changes.get("category_id") or current.category_id
+    kind = changes.get("type") or current.type
+    if category_id != current.category_id:
+        await get_active_category(db, user_id, category_id, kind)
+    elif kind != current.type:
+        # The same category may be a deleted one, but its kind still has to fit
+        check_kind(await get_own_category(db, user_id, category_id), kind)
 
 
 @router.get("", response_model=TransactionPage)
@@ -261,9 +272,7 @@ async def update_transaction(
     changes = data.model_dump(exclude_unset=True)
 
     if scope == "future" and series:
-        new_category = changes.get("category_id")
-        if new_category and new_category != series.category_id:
-            await get_active_category(db, user_id, new_category)
+        await _check_category_change(db, user_id, series, changes)
         template_id = series.template_id
         await recurring.update_series(db, series, changes)
         # A new frequency rebuilds the upcoming rows, which may include this one
@@ -272,8 +281,7 @@ async def update_transaction(
             row = await db.get(Transaction, template_id, populate_existing=True)
         return TransactionOut.model_validate(row)
 
-    if changes.get("category_id") and changes["category_id"] != tx.category_id:
-        await get_active_category(db, user_id, changes["category_id"])
+    await _check_category_change(db, user_id, tx, changes)
 
     # Recurring settings belong to the series, not to one of its rows
     wants_recurring = changes.pop("is_recurring", None)

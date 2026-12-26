@@ -1,4 +1,4 @@
-from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import APIRouter, Depends, Query
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.deps import get_current_user_id, get_db
@@ -15,13 +15,10 @@ async def ask_flux_endpoint(
     user_id: str = Depends(get_current_user_id),
     db: AsyncSession = Depends(get_db, scope="function"),
 ):
-    try:
-        answer = await ask_flux(
-            db, user_id, request.question, request.context_month, request.context_year
-        )
-        return AIAskResponse(answer=answer)
-    except Exception as e:
-        raise HTTPException(status_code=500, detail=str(e))
+    answer = await ask_flux(
+        db, user_id, request.question, request.context_month, request.context_year
+    )
+    return AIAskResponse(answer=answer)
 
 
 @router.get("/insights", response_model=list[dict])
@@ -31,8 +28,4 @@ async def get_insights_endpoint(
     user_id: str = Depends(get_current_user_id),
     db: AsyncSession = Depends(get_db, scope="function"),
 ):
-    try:
-        insights = await get_insights(db, user_id, month, year)
-        return insights
-    except Exception as e:
-        raise HTTPException(status_code=500, detail=str(e))
+    return await get_insights(db, user_id, month, year)

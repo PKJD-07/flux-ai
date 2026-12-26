@@ -153,6 +153,6 @@ async def get_spending_by_top_category(
     result = []
     for top_cat_id, total in rows:
         cat = await db.get(Category, top_cat_id)
-        if cat:
+        if cat and cat.user_id == user_id:
             result.append({"category": cat.name, "total": Decimal(str(total))})
     return result

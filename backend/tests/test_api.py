@@ -171,6 +171,7 @@ async def test_permanent_delete(client):
 
 async def test_permanent_delete_keeps_repeats_and_removes_receipts(client, tmp_path, monkeypatch, set_today):
     monkeypatch.setattr(get_settings(), "receipts_dir", str(tmp_path))  # not the real uploads folder
+    monkeypatch.setattr(get_settings(), "receipts_enabled", True)
     set_today(date(2026, 8, 10))
     food = await category_id(client, "Food")
     tx = await add_transaction(client, food, is_recurring=True, recurring_frequency="monthly")
@@ -212,7 +213,7 @@ async def test_csv_import_rejects_oversized_values_and_ignores_blank_columns(cli
 async def test_insights_are_cached_as_a_list(client, db_engine, monkeypatch):
     from tests.test_fixes import fake_groq
 
-    fake_groq(monkeypatch, ["phrased"] * 4)  # only AI-phrased insights are cached
+    fake_groq(monkeypatch, ['{"sentences": ["one", "two"]}'] * 2)  # only AI-phrased insights are cached
     food = await category_id(client, "Food")
     await add_transaction(client, food)
     await client.post("/budgets", json={"category_id": food, "monthly_limit": "100", "month": 8, "year": 2026})

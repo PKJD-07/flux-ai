@@ -6,13 +6,24 @@ from app.models.category import Category
 from app.models.budget import Budget
 
 
+class CategoryError(ValueError):
+    """A plain message that is safe to show to the user."""
+
+
 def _now() -> datetime:
     return datetime.now(timezone.utc)
 
 
+def check_kind(category: Category, kind: str):
+    """An income entry takes an income category, and an expense an expense one."""
+    if category.kind != kind:
+        article = "an income" if kind == "income" else "an expense"
+        raise HTTPException(status_code=400, detail=f"Choose {article} category")
+
+
 async def validate_not_default(category: Category):
     if category.is_default:
-        raise ValueError("Cannot delete a default category")
+        raise CategoryError("Cannot delete a default category")
 
 
 async def get_own_category(db, user_id, category_id) -> Category:
@@ -22,11 +33,13 @@ async def get_own_category(db, user_id, category_id) -> Category:
     return cat
 
 
-async def get_active_category(db, user_id, category_id) -> Category:
+async def get_active_category(db, user_id, category_id, kind=None) -> Category:
     """For a category being newly chosen: it must be the user's own and not deleted."""
     cat = await get_own_category(db, user_id, category_id)
     if cat.deleted_at is not None:
         raise HTTPException(status_code=404, detail="Category not found")
+    if kind is not None:
+        check_kind(cat, kind)
     return cat
 
 
@@ -34,7 +47,7 @@ async def check_name(db, user_id, name, parent_id, category_id=None) -> str:
     """Return the trimmed name, if no other active category under that parent has it."""
     name = name.strip()
     if not 1 <= len(name) <= 100:
-        raise ValueError("Category name must be 1 to 100 characters")
+        raise CategoryError("Category name must be 1 to 100 characters")
     stmt = select(Category.id).where(
         Category.user_id == user_id,
         func.lower(Category.name) == func.lower(name),
@@ -44,7 +57,7 @@ async def check_name(db, user_id, name, parent_id, category_id=None) -> str:
     if category_id is not None:
         stmt = stmt.where(Category.id != category_id)
     if (await db.execute(stmt.limit(1))).first():
-        raise ValueError(f"A category called '{name}' already exists here")
+        raise CategoryError(f"A category called '{name}' already exists here")
     return name
 
 
@@ -54,26 +67,33 @@ async def validate_parent(db, user_id, parent_id, category_id=None):
         Category.id == parent_id, Category.user_id == user_id, Category.deleted_at.is_(None)
     ))).scalar_one_or_none()
     if parent is None:
-        raise ValueError("Parent category not found")
+        raise HTTPException(status_code=404, detail="Parent category not found")
     if parent.parent_category_id is not None:
-        raise ValueError("Subcategory depth limit exceeded (max 2 levels)")
+        raise CategoryError("Subcategory depth limit exceeded (max 2 levels)")
     if category_id is not None:
         if parent_id == category_id:
-            raise ValueError("A category cannot be its own parent")
+            raise CategoryError("A category cannot be its own parent")
         child = (await db.execute(select(Category.id).where(
             Category.parent_category_id == category_id,
             Category.user_id == user_id,
             Category.deleted_at.is_(None),
         ).limit(1))).first()
         if child:
-            raise ValueError("Subcategory depth limit exceeded (max 2 levels)")
+            raise CategoryError("Subcategory depth limit exceeded (max 2 levels)")
+    return parent
 
 
-async def create_category(db, user_id, name, parent_id=None):
+async def create_category(db, user_id, name, parent_id=None, kind=None):
     if parent_id is not None:
-        await validate_parent(db, user_id, parent_id)
+        parent = await validate_parent(db, user_id, parent_id)
+        # A subcategory is always the same kind as its parent
+        if kind is not None and kind != parent.kind:
+            raise CategoryError("A subcategory must be the same kind as its parent")
+        kind = parent.kind
     name = await check_name(db, user_id, name, parent_id)
-    cat = Category(user_id=user_id, name=name, parent_category_id=parent_id, is_custom=True)
+    cat = Category(
+        user_id=user_id, name=name, parent_category_id=parent_id, is_custom=True, kind=kind or "expense"
+    )
     db.add(cat)
     await db.flush()
     return cat
@@ -83,7 +103,7 @@ async def soft_delete_category(db, user_id, category_id):
     """Delete a category and its subcategories. Past transactions and budgets keep them."""
     cat = (await db.execute(select(Category).where(Category.id == category_id, Category.user_id == user_id))).scalar_one_or_none()
     if cat is None:
-        raise ValueError("Category not found")
+        raise HTTPException(status_code=404, detail="Category not found")
     await validate_not_default(cat)
     children = (await db.execute(select(Category).where(
         Category.parent_category_id == category_id,

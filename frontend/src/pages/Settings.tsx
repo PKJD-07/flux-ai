@@ -5,6 +5,7 @@ import { Tabs, TabsList, TabsTrigger, TabsContent } from '../components/ui/Tabs'
 import { RecurringManager } from '../components/settings/RecurringManager';
 import { CsvImportExport } from '../components/settings/CsvImportExport';
 import { CategoryManagement } from '../components/settings/CategoryManagement';
+import { AccountSettings } from '../components/settings/AccountSettings';
 import { useAppStore } from '../store/useAppStore';
 import { categoryApi } from '../services/api';
 
@@ -37,14 +38,14 @@ export function Settings() {
         <div>
           <h1 className="text-2xl font-bold text-gray-900 dark:text-gray-100">Settings</h1>
           <p className="text-gray-500 dark:text-gray-400 mt-1">
-            Manage recurring transactions, import/export data, and categories
+            Manage recurring transactions, import/export data, categories and your account
           </p>
         </div>
       </motion.div>
 
       {/* Tabs */}
       <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full">
-        <TabsList className="grid w-full grid-cols-3">
+        <TabsList className="grid w-full grid-cols-2 sm:grid-cols-4">
           <TabsTrigger value="recurring">
             Recurring Transactions
           </TabsTrigger>
@@ -53,6 +54,9 @@ export function Settings() {
           </TabsTrigger>
           <TabsTrigger value="categories">
             Categories
+          </TabsTrigger>
+          <TabsTrigger value="account">
+            Account
           </TabsTrigger>
         </TabsList>
 
@@ -69,6 +73,10 @@ export function Settings() {
             categories={categories}
             onCategoriesChange={setCategories}
           />
+        </TabsContent>
+
+        <TabsContent value="account" className="mt-6">
+          <AccountSettings />
         </TabsContent>
       </Tabs>
     </div>

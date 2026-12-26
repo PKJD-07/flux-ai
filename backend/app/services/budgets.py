@@ -79,7 +79,7 @@ async def compute_budget_progress(
 async def upsert_budget(
     db: AsyncSession, user_id: str, category_id: str, month: int, year: int, limit: Decimal
 ):
-    await get_active_category(db, user_id, category_id)
+    await get_active_category(db, user_id, category_id, "expense")  # budgets are for spending
     existing = (
         await db.execute(
             select(Budget).where(

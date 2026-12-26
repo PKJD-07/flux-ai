@@ -13,15 +13,18 @@ interface CategoryManagementProps {
 
 interface CategoryFormData {
   name: string;
+  kind: Category['kind'];
   parent_id?: string;
 }
+
+const EMPTY_FORM: CategoryFormData = { name: '', kind: 'expense' };
 
 export function CategoryManagement({ categories, onCategoriesChange }: CategoryManagementProps) {
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [isFormOpen, setIsFormOpen] = useState(false);
   const [editingCategory, setEditingCategory] = useState<Category | null>(null);
-  const [formData, setFormData] = useState<CategoryFormData>({ name: '' });
+  const [formData, setFormData] = useState<CategoryFormData>(EMPTY_FORM);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [expandedCats, setExpandedCats] = useState<Set<string>>(new Set());
   const [showTrash, setShowTrash] = useState(false);
@@ -54,9 +57,9 @@ export function CategoryManagement({ categories, onCategoriesChange }: CategoryM
     }
     setIsSubmitting(true);
     try {
-      await categoryApi.create(formData.name.trim(), formData.parent_id || undefined);
+      await categoryApi.create(formData.name.trim(), formData.parent_id || undefined, formData.kind);
       setIsFormOpen(false);
-      setFormData({ name: '' });
+      setFormData(EMPTY_FORM);
       fetchCategories(false);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to create category');
@@ -75,7 +78,7 @@ export function CategoryManagement({ categories, onCategoriesChange }: CategoryM
       await categoryApi.update(editingCategory.id, formData.name.trim(), formData.parent_id || undefined);
       setIsFormOpen(false);
       setEditingCategory(null);
-      setFormData({ name: '' });
+      setFormData(EMPTY_FORM);
       fetchCategories(false);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to update category');
@@ -111,13 +114,17 @@ export function CategoryManagement({ categories, onCategoriesChange }: CategoryM
 
   const handleEdit = (category: Category) => {
     setEditingCategory(category);
-    setFormData({ name: category.name, parent_id: category.parent_category_id ?? undefined });
+    setFormData({
+      name: category.name,
+      kind: category.kind,
+      parent_id: category.parent_category_id ?? undefined,
+    });
     setIsFormOpen(true);
   };
 
   const handleNewCategory = () => {
     setEditingCategory(null);
-    setFormData({ name: '' });
+    setFormData(EMPTY_FORM);
     setIsFormOpen(true);
   };
 
@@ -171,6 +178,11 @@ export function CategoryManagement({ categories, onCategoriesChange }: CategoryM
               }`}>
                 {category.name}
               </h4>
+              {category.kind === 'income' && (
+                <span className="px-2 py-0.5 text-xs bg-green-50 dark:bg-green-900/30 text-green-700 dark:text-green-300 rounded">
+                  Income
+                </span>
+              )}
               {category.is_default && (
                 <span className="px-2 py-0.5 text-xs bg-gray-100 dark:bg-gray-700 text-gray-600 dark:text-gray-400 rounded">
                   Default
@@ -243,7 +255,7 @@ export function CategoryManagement({ categories, onCategoriesChange }: CategoryM
             {showTrash ? 'Trashed Categories' : 'Categories'}
           </h3>
           <p className="text-sm text-gray-500 dark:text-gray-400 mt-1">
-            {showTrash ? 'Restore deleted categories' : 'Manage your expense categories'}
+            {showTrash ? 'Restore deleted categories' : 'Manage your income and expense categories'}
           </p>
         </div>
         <div className="flex items-center gap-2">
@@ -335,6 +347,24 @@ export function CategoryManagement({ categories, onCategoriesChange }: CategoryM
 
           <div>
             <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
+              Type
+            </label>
+            {/* Fixed after creation: past transactions depend on it */}
+            <select
+              value={formData.kind}
+              disabled={!!editingCategory}
+              onChange={(e) =>
+                setFormData({ ...formData, kind: e.target.value as Category['kind'], parent_id: undefined })
+              }
+              className="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-800 text-gray-900 dark:text-gray-100 focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 disabled:opacity-60"
+            >
+              <option value="expense">Expense</option>
+              <option value="income">Income</option>
+            </select>
+          </div>
+
+          <div>
+            <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
               Parent Category (optional)
             </label>
             <select
@@ -344,7 +374,7 @@ export function CategoryManagement({ categories, onCategoriesChange }: CategoryM
             >
               <option value="">None (Top-level)</option>
               {getChildCategories(undefined)
-                .filter(c => !editingCategory || c.id !== editingCategory.id)
+                .filter(c => c.kind === formData.kind && c.id !== editingCategory?.id)
                 .map(c => (
                   <option key={c.id} value={c.id}>{c.name}</option>
                 ))}

@@ -257,6 +257,7 @@ export function AskFluxChat({ month, year }: AskFluxChatProps) {
               onKeyDown={handleKeyDown}
               placeholder="Ask about your expenses..."
               rows={1}
+              maxLength={500}
               className={`w-full px-4 py-3 pr-12 border rounded-xl bg-white dark:bg-gray-700 text-gray-900 dark:text-gray-100 focus:ring-2 focus:ring-indigo-500 focus:border-transparent resize-none ${
                 isLoading ? 'opacity-50' : ''
               }`}

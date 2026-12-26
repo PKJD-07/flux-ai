@@ -5,8 +5,10 @@ from app.models.budget import Budget
 from app.models.receipt import Receipt
 from app.models.ai_cache import AIInsightCache
 from app.models.recurring_series import RecurringSeries
+from app.models.ai_usage import AIUsage
 
 __all__ = [
+    "AIUsage",
     "User",
     "Category",
     "Transaction",

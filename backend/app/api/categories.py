@@ -11,6 +11,7 @@ from app.services.categories import (
     get_own_category,
     validate_parent,
     check_name,
+    CategoryError,
 )
 from app.models.category import Category
 from app.services import recurring
@@ -39,8 +40,8 @@ async def create_category_endpoint(
     db: AsyncSession = Depends(get_db, scope="function"),
 ):
     try:
-        cat = await create_category(db, user_id, data.name, data.parent_category_id)
-    except ValueError as e:
+        cat = await create_category(db, user_id, data.name, data.parent_category_id, data.kind)
+    except CategoryError as e:
         raise HTTPException(400, str(e))
     return cat
 
@@ -60,10 +61,12 @@ async def update_category(
         parent_id = data.parent_category_id
     try:
         if parent_id is not None and parent_id != cat.parent_category_id:
-            await validate_parent(db, user_id, parent_id, category_id)
+            parent = await validate_parent(db, user_id, parent_id, category_id)
+            if parent.kind != cat.kind:
+                raise CategoryError("A subcategory must be the same kind as its parent")
         if (name, parent_id) != (cat.name, cat.parent_category_id):
             name = await check_name(db, user_id, name, parent_id, category_id)
-    except ValueError as e:
+    except CategoryError as e:
         raise HTTPException(400, str(e))
     cat.name, cat.parent_category_id = name, parent_id
     await db.flush()
@@ -79,7 +82,7 @@ async def delete_category(
 ):
     try:
         deleted_ids = await soft_delete_category(db, user_id, category_id)
-    except ValueError as e:
+    except CategoryError as e:
         raise HTTPException(400, str(e))
     await recurring.pause_for_categories(db, user_id, deleted_ids)
 
@@ -92,5 +95,5 @@ async def restore_category_endpoint(
 ):
     try:
         return await restore_category(db, user_id, category_id)
-    except ValueError as e:
+    except CategoryError as e:
         raise HTTPException(400, str(e))

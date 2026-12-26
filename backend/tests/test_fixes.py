@@ -116,9 +116,9 @@ async def test_parent_rules(client, db_engine):
     await make_other_users_category(db_engine)
     pets = await new_category(client, "Pets")
     vet = await new_category(client, "Vet", pets)
-    for parent in (pets, OTHER_CATEGORY, vet):
+    for parent, status in ((pets, 400), (OTHER_CATEGORY, 404), (vet, 400)):
         res = await client.patch(f"/categories/{pets}", json={"parent_category_id": parent})
-        assert res.status_code == 400, parent
+        assert res.status_code == status, parent
     res = await client.post("/categories", json={"name": "X", "parent_category_id": vet})
     assert res.status_code == 400
 
@@ -147,8 +147,9 @@ async def test_only_own_active_categories_can_be_used(client, db_engine):
 
 async def test_compare_has_income_and_money_is_text(client):
     food = await category_id(client, "Food")
-    await add_transaction(client, food, type="income", amount="1000", date="2026-07-05")
-    await add_transaction(client, food, type="income", amount="1500", date="2026-08-05")
+    salary = await category_id(client, "Salary")
+    await add_transaction(client, salary, type="income", amount="1000", date="2026-07-05")
+    await add_transaction(client, salary, type="income", amount="1500", date="2026-08-05")
     await add_transaction(client, food, amount="10.10")
 
     res = (await client.get("/dashboard/compare?month1=7&year1=2026&month2=8&year2=2026")).json()

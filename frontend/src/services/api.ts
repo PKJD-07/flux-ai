@@ -14,10 +14,13 @@ import type {
   RecurringSeries,
   TransactionFilters,
   PaginatedResponse,
+  User,
 } from '../types';
+import { useAuthStore } from '../store/useAuthStore';
 
 const api = axios.create({
   baseURL: import.meta.env.VITE_API_BASE || '/api/v1',
+  withCredentials: true, // send the session cookie
   headers: {
     'Content-Type': 'application/json',
   },
@@ -43,12 +46,31 @@ api.interceptors.response.use(
     } else if (Array.isArray(detail)) {
       // Validation errors (422) come as a list
       error.message = detail.map((d) => `${d.loc?.[d.loc.length - 1]}: ${d.msg}`).join(', ');
+    } else if (typeof detail?.message === 'string') {
+      error.message = detail.message;
     } else if (error.response?.status >= 500) {
       error.message = 'The server hit an error. Please try again.';
     }
+    // The session ran out or was signed out elsewhere
+    if (error.response?.status === 401) useAuthStore.getState().expire();
     return Promise.reject(error);
   }
 );
+
+export const authApi = {
+  me: () => api.get<User>('/auth/me'),
+
+  google: (credential: string, confirm_adult: boolean) =>
+    api.post<User>('/auth/google', { credential, confirm_adult }),
+
+  signOut: () => api.post('/auth/sign-out'),
+};
+
+export const accountApi = {
+  export: () => api.get('/account/export', { responseType: 'blob' }),
+
+  delete: (confirm: string) => api.delete('/account', { data: { confirm } }),
+};
 
 export const transactionApi = {
   list: (filters: TransactionFilters = {}) =>
@@ -96,8 +118,8 @@ export const categoryApi = {
   list: (includeDeleted = false) =>
     api.get<Category[]>('/categories', { params: { include_deleted: includeDeleted } }),
 
-  create: (name: string, parent_id?: string) =>
-    api.post<Category>('/categories', { name, parent_category_id: parent_id ?? null }),
+  create: (name: string, parent_id?: string, kind?: Category['kind']) =>
+    api.post<Category>('/categories', { name, parent_category_id: parent_id ?? null, kind }),
 
   // null moves the category back to top level
   update: (id: string, name: string, parent_id?: string) =>

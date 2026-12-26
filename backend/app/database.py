@@ -16,6 +16,7 @@ url = url.difference_update_query(["sslmode", "channel_binding"])
 engine = create_async_engine(
     url,
     echo=False,
+    hide_parameters=True,  # keep entered data out of error logs
     # Checks the server certificate and host name
     connect_args={"ssl": ssl.create_default_context(), "timeout": 30},  # Neon can take a while to wake
     pool_size=3,

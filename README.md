@@ -136,9 +136,15 @@ TEST_DATABASE_URL=postgresql://USER:PASSWORD@HOST/flux_test?sslmode=require&chan
 # AI
 GROQ_API_KEY=your-groq-api-key
 
-# Without JWT_SECRET no login is needed (local development only). Set it before deploying.
-# JWT_SECRET=a-long-random-string
+# Sign-in (see .env.example for the rest)
+APP_ENV=development   # leave out in production
+JWT_SECRET=at-least-32-random-characters
+GOOGLE_CLIENT_ID=your-id.apps.googleusercontent.com
 ```
+
+Create `frontend/.env.local` with `VITE_GOOGLE_CLIENT_ID=` set to the same client ID, and add
+`http://localhost:5173` to the client's Authorized JavaScript origins in Google Cloud Console.
+To try the app without Google, run `python -m app.demo` in `backend`.
 
 The tests delete everything in `TEST_DATABASE_URL`, so its database name must contain `test`.
 

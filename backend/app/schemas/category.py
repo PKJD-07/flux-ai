@@ -2,7 +2,7 @@
 # Requires Python 3.11 or from __future__ import annotations
 
 from datetime import datetime
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, Field
 from typing import Optional
 
 from app.schemas.common import UUIDStr
@@ -11,6 +11,8 @@ from app.schemas.common import UUIDStr
 class CategoryCreate(BaseModel):
     name: str
     parent_category_id: Optional[UUIDStr] = None
+    # Left out: the parent's kind, or expense
+    kind: Optional[str] = Field(default=None, pattern="^(income|expense)$")
 
 
 class CategoryUpdate(BaseModel):
@@ -23,6 +25,7 @@ class CategoryOut(BaseModel):
     id: str
     user_id: str
     name: str
+    kind: str
     parent_category_id: Optional[str]
     is_default: bool
     is_custom: bool

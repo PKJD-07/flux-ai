@@ -93,7 +93,8 @@ export function BudgetForm({
 
   const expenseCategories = categories.filter(
     (c: Category) =>
-      (!c.deleted_at && (!c.parent_category_id || c.is_custom)) || c.id === initialData?.category_id
+      (c.kind === 'expense' && !c.deleted_at && (!c.parent_category_id || c.is_custom)) ||
+      c.id === initialData?.category_id
   );
 
   return (

@@ -10,6 +10,7 @@ class Category(Base):
     id: Mapped[str] = mapped_column(UUID(as_uuid=False), primary_key=True, default=new_id)
     user_id: Mapped[str] = mapped_column(UUID(as_uuid=False), ForeignKey("users.id"), nullable=False)
     name: Mapped[str] = mapped_column(String(100), nullable=False)
+    kind: Mapped[str] = mapped_column(String(10), nullable=False, default="expense", server_default="expense")
     parent_category_id: Mapped[str | None] = mapped_column(UUID(as_uuid=False), ForeignKey("categories.id"))
     is_default: Mapped[bool] = mapped_column(Boolean, server_default="false")
     is_custom: Mapped[bool] = mapped_column(Boolean, server_default="false")

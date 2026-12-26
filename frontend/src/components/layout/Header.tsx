@@ -1,6 +1,8 @@
 import { ReactNode } from 'react';
 import { Menu } from 'lucide-react';
 import { ThemeToggle } from './ThemeToggle';
+import { authApi } from '../../services/api';
+import { useAuthStore } from '../../store/useAuthStore';
 
 interface HeaderProps {
   children?: ReactNode;
@@ -8,6 +10,19 @@ interface HeaderProps {
 }
 
 export function Header({ children, onMenuToggle }: HeaderProps) {
+  const user = useAuthStore((s) => s.user);
+
+  const signOut = async () => {
+    try {
+      await authApi.signOut();
+    } catch (err) {
+      // Stay put: the cookie is still valid, so do not pretend to be signed out
+      alert(err instanceof Error ? err.message : 'Could not sign out');
+      return;
+    }
+    window.location.assign('/signin'); // a full reload forgets everything on screen
+  };
+
   return (
     <header className="sticky top-0 z-30 bg-white/80 dark:bg-gray-800/80 backdrop-blur-md border-b border-gray-200 dark:border-gray-700">
       <div className="flex items-center justify-between h-16 px-4 lg:px-6">
@@ -30,6 +45,19 @@ export function Header({ children, onMenuToggle }: HeaderProps) {
         <div className="flex items-center gap-4">
           {children}
           <ThemeToggle />
+          {user && (
+            <>
+              <span className="hidden sm:inline max-w-[12rem] truncate text-sm text-gray-700 dark:text-gray-300">
+                {user.name}
+              </span>
+              <button
+                onClick={signOut}
+                className="text-sm font-medium text-indigo-600 dark:text-indigo-400 hover:underline"
+              >
+                Sign out
+              </button>
+            </>
+          )}
         </div>
       </div>
     </header>

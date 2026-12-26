@@ -16,8 +16,15 @@ from app.services.aggregation import (
     get_spending_by_top_category,
 )
 from app.services.budgets import compute_budget_progress
+from app.services.ai_limits import AILimitReached, count_ai_call
 
 logger = logging.getLogger(__name__)
+MAX_PHRASED = 5
+
+
+def _groq_client(api_key: str):
+    # No silent retries: each request we make is one request counted
+    return AsyncOpenAI(api_key=api_key, base_url="https://api.groq.com/openai/v1", max_retries=0, timeout=20)
 
 
 def _cache_key(user_id: str, query_type: str, params: dict) -> tuple[str, str, str]:
@@ -95,10 +102,8 @@ async def ask_flux(
         return "AI service not configured. Please set GROQ_API_KEY."
 
     async def _call():
-        client = AsyncOpenAI(
-            api_key=settings.groq_api_key,
-            base_url="https://api.groq.com/openai/v1",
-        )
+        await count_ai_call(db, user_id)  # only reached when the answer is not cached
+        client = _groq_client(settings.groq_api_key)
         resp = await client.chat.completions.create(
             model="llama-3.3-70b-versatile",
             max_tokens=512,
@@ -188,35 +193,37 @@ async def get_insights(
         return insights
 
     async def _phrase():
-        client = AsyncOpenAI(
-            api_key=settings.groq_api_key,
-            base_url="https://api.groq.com/openai/v1",
+        # One request for all of them, so a user with many budgets costs no more than anyone else
+        await count_ai_call(db, user_id, insights=True)
+        chosen = insights[:MAX_PHRASED]
+        resp = await _groq_client(settings.groq_api_key).chat.completions.create(
+            model="llama-3.3-70b-versatile",
+            max_tokens=1024,
+            response_format={"type": "json_object"},
+            messages=[
+                {
+                    "role": "system",
+                    "content": (
+                        "You are Flux, a personal-finance assistant. "
+                        "Rephrase each sentence in a friendly, conversational tone, "
+                        "under 2 sentences each. Keep every number and name. "
+                        'Reply with JSON like {"sentences": ["..."]}, in the same order.'
+                    ),
+                },
+                {"role": "user", "content": json.dumps([i["description"] for i in chosen])},
+            ],
         )
-        phrased = []
-
-        for insight in insights:
-            resp = await client.chat.completions.create(
-                model="llama-3.3-70b-versatile",
-                max_tokens=256,
-                messages=[
-                    {
-                        "role": "system",
-                        "content": (
-                            "You are Flux, a personal-finance assistant. "
-                            "Rephrase this insight in a friendly, conversational tone. "
-                            "Keep it under 2 sentences. Keep every number and name."
-                        ),
-                    },
-                    {"role": "user", "content": insight["description"]},
-                ],
-            )
-            phrased.append({**insight, "description": resp.choices[0].message.content or insight["description"]})
-
-        return phrased
+        sentences = json.loads(resp.choices[0].message.content)["sentences"]
+        if len(sentences) != len(chosen) or not all(isinstance(s, str) and s for s in sentences):
+            raise ValueError("The AI did not return one sentence for each insight")
+        phrased = [{**i, "description": s} for i, s in zip(chosen, sentences)]
+        return phrased + insights[MAX_PHRASED:]
 
     params = {"m": month, "y": year, "insights": insights}
     try:
         return await get_cached_or_compute(db, user_id, "insights", params, _phrase)
+    except AILimitReached:
+        return insights
     except Exception:
         # The plain sentences are still correct, so show those (and do not cache them)
         logger.exception("Could not phrase insights")

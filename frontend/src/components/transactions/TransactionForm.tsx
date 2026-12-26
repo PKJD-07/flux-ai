@@ -147,7 +147,7 @@ export function TransactionForm({
   const partOfSeries = !isSeries && Boolean(initialData?.is_recurring);
 
   const activeCategories = localCategories.filter(
-    (c) => !c.deleted_at || c.id === initialData?.category_id
+    (c) => c.kind === formData.type && (!c.deleted_at || c.id === initialData?.category_id)
   );
   const activeIds = new Set(activeCategories.map((c) => c.id));
   // A subcategory whose parent was deleted is listed at top level, so it stays selectable
@@ -191,7 +191,12 @@ export function TransactionForm({
             </label>
             <select
               value={formData.type}
-              onChange={(e) => setFormData({ ...formData, type: e.target.value as 'income' | 'expense' })}
+              onChange={(e) => {
+                const type = e.target.value as 'income' | 'expense';
+                // The old category belongs to the other type. Going back restores the saved one.
+                const category_id = initialData?.type === type ? initialData.category_id : '';
+                setFormData({ ...formData, type, category_id });
+              }}
               className="w-full px-4 py-2 border rounded-lg bg-white dark:bg-gray-700 text-gray-900 dark:text-gray-100 focus:ring-2 focus:ring-indigo-500 focus:border-transparent"
             >
               <option value="expense">Expense</option>

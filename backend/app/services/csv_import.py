@@ -85,16 +85,6 @@ def _cell(row: dict, mapping: dict, field: str) -> str:
     return undo_defuse(row.get(column, "").strip()) if column else ""
 
 
-async def find_category(db: AsyncSession, user_id: str, name: str) -> Optional[Category]:
-    # Subcategories of different parents can share a name, so take the top-level one first
-    result = await db.execute(
-        select(Category)
-        .where(Category.user_id == user_id, Category.name == name, Category.deleted_at.is_(None))
-        .order_by(Category.parent_category_id.nulls_first(), Category.id)
-    )
-    return result.scalars().first()
-
-
 async def parse_csv_rows(contents: str, mapping: dict) -> dict:
     """
     Parse CSV rows and return both parsed data and row-level errors.
@@ -157,12 +147,11 @@ async def parse_csv_rows(contents: str, mapping: dict) -> dict:
     return {"rows": parsed, "errors": errors}
 
 
-async def import_csv(
-    db: AsyncSession,
-    user_id: str,
-    parsed_rows: list[dict],
-    default_category_id: Optional[str] = None,
-) -> int:
+# Where a row goes when its category name matches nothing
+FALLBACK_NAMES = {"expense": "other", "income": "other income"}
+
+
+async def import_csv(db: AsyncSession, user_id: str, parsed_rows: list[dict]) -> int:
     inserted = 0
     # Loaded once, not once per row. Top-level comes first, so it wins a shared name
     categories = (await db.execute(
@@ -170,19 +159,20 @@ async def import_csv(
         .where(Category.user_id == user_id, Category.deleted_at.is_(None))
         .order_by(Category.parent_category_id.nulls_first(), Category.id)
     )).scalars().all()
+    # A name only matches a category of the row's own type
     ids_by_name = {}
+    first_of_kind = {}
     for cat in categories:
-        ids_by_name.setdefault(cat.name.lower(), cat.id)
+        ids_by_name.setdefault((cat.kind, cat.name.lower()), cat.id)
+        first_of_kind.setdefault(cat.kind, cat.id)
 
     for row in parsed_rows:
-        category_id = ids_by_name.get(row["category_name"].lower(), default_category_id)
-
-        if not category_id:
-            # Use "Other" as fallback
-            cat = await find_category(db, user_id, "Other")
-            if cat:
-                category_id = cat.id
-
+        kind = row["type"]
+        category_id = (
+            ids_by_name.get((kind, row["category_name"].lower()))
+            or ids_by_name.get((kind, FALLBACK_NAMES[kind]))
+            or first_of_kind.get(kind)  # the fallback category was renamed
+        )
         if not category_id:
             continue
 
