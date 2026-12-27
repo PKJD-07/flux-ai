@@ -10,6 +10,7 @@ from app.schemas.budget import BudgetCreate, BudgetUpdate, BudgetOut
 from app.schemas.common import UUIDStr
 from app.services.budgets import (
     compute_budget_progress,
+    copy_previous_budgets,
     upsert_budget,
     soft_delete_budget,
     restore_budget,
@@ -26,6 +27,8 @@ class BudgetProgressOut(BaseModel):
     category_name: str
     monthly_limit: Decimal
     spent: Decimal
+    remaining: Decimal
+    percent_used: Decimal
     status: str
 
 
@@ -47,6 +50,16 @@ async def create_budget(
 ):
     budget = await upsert_budget(db, user_id, data.category_id, data.month, data.year, data.monthly_limit)
     return BudgetOut.model_validate(budget)
+
+
+@router.post("/copy-previous")
+async def copy_previous_endpoint(
+    month: int = Query(..., ge=1, le=12),
+    year: int = Query(..., ge=2000, le=2100),
+    user_id: str = Depends(get_current_user_id),
+    db: AsyncSession = Depends(get_db, scope="function"),
+):
+    return {"copied": await copy_previous_budgets(db, user_id, month, year)}
 
 
 @router.get("/{budget_id}", response_model=BudgetOut)

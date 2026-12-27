@@ -1,4 +1,5 @@
 import { ChevronLeft, ChevronRight } from 'lucide-react';
+import { isDemo } from '../../demo/demoMode';
 
 const MONTHS = [
   'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun',
@@ -18,6 +19,15 @@ export function MonthPicker({ month, year, onChange }: MonthPickerProps) {
     const date = new Date(year, month - 1 + delta, 1); // rolls over into the next or previous year
     onChange(date.getMonth() + 1, date.getFullYear());
   };
+
+  // The demo has figures for one month only
+  if (isDemo) {
+    return (
+      <span className="rounded-lg border border-line-em bg-surface px-3 py-2 font-mono text-xs uppercase tracking-wider text-ink">
+        {MONTHS[month - 1]} {year}
+      </span>
+    );
+  }
 
   return (
     <div className="inline-flex items-center overflow-hidden rounded-lg border border-line-em bg-surface">

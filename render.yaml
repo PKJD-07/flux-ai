@@ -1,0 +1,36 @@
+# The backend on Render's free web service, using Render's own Python runtime.
+# Values marked "sync: false" are typed into Render's website and never stored here.
+services:
+  - type: web
+    name: flux-ai-api
+    runtime: python
+    plan: free  # without this Render picks a paid plan
+    region: singapore  # keep it close to the Neon database
+    rootDir: backend
+    # Migrations run at the end of the build, so the database is ready before the new
+    # server starts, and a failed migration stops the deploy
+    buildCommand: pip install -r requirements.txt && alembic upgrade head
+    # One worker: the sign-in limit and the daily job are kept in memory.
+    # No access log: its lines would hold the words people search for
+    startCommand: uvicorn app.main:app --host 0.0.0.0 --port $PORT --workers 1 --no-access-log
+    healthCheckPath: /health
+    autoDeployTrigger: checksPass  # deploy only after the GitHub checks pass
+    envVars:
+      - key: PYTHON_VERSION
+        value: 3.14.10
+      - key: APP_ENV
+        value: production
+      - key: JWT_SECRET
+        generateValue: true
+      - key: DATABASE_URL
+        sync: false
+      - key: GOOGLE_CLIENT_ID
+        sync: false
+      - key: FRONTEND_ORIGINS
+        sync: false
+      - key: AI_PROVIDER
+        value: groq
+      - key: AI_API_KEY
+        sync: false
+      - key: SENTRY_DSN
+        sync: false

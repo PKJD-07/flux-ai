@@ -16,11 +16,19 @@ class Settings(BaseSettings):
     google_client_id: str = ""
     # The website's address, or several separated by commas
     frontend_origins: str = "http://localhost:5173"
-    groq_api_key: str = ""
+    # "groq" or "gemini". A blank URL or model means that provider's default
+    ai_provider: str = "groq"
+    ai_base_url: str = ""
+    ai_api_key: str = ""
+    ai_model: str = ""
+    # Google's free tier may not receive personal data, so only the demo user may use it unless paid
+    ai_gemini_paid: bool = False
     ai_user_daily_limit: int = 20
     # Dashboard insight refreshes per user that may call the AI. Plain sentences show after that.
     ai_user_daily_insights_limit: int = 5
     ai_app_daily_limit: int = 150
+    # Error reports go here (Sentry's "DSN"). Blank means no reports are sent
+    sentry_dsn: str = ""
     # Off: there is no upload screen, and free hosts erase local files
     receipts_enabled: bool = False
     receipts_dir: str = "./uploads/receipts"

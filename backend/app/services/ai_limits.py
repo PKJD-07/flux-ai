@@ -57,3 +57,10 @@ async def count_ai_call(db: AsyncSession, user_id: str, insights: bool = False):
         raise AILimitReached("Flux AI has reached today's limit for everyone. Try again tomorrow.")
     # Saved before the slow AI call, so a failure does not give the quota back
     await db.commit()
+
+
+async def count_ai_retry(db: AsyncSession) -> bool:
+    """A second request for the same question counts for the app, not against the user."""
+    allowed = await _add_one(db, APP_SCOPE, get_settings().ai_app_daily_limit)
+    await db.commit()
+    return allowed

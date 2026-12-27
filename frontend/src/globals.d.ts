@@ -13,8 +13,11 @@ interface ImportMetaEnv {
   readonly DEV: boolean;
   readonly VITE_API_BASE: string;
   readonly VITE_GOOGLE_CLIENT_ID?: string;
+  readonly VITE_SENTRY_DSN?: string;
 }
 
 interface ImportMeta {
   readonly env: ImportMetaEnv;
+  // Vite reads the matching files into the build
+  glob: (pattern: string, options: { query: string; import: string; eager: true }) => Record<string, unknown>;
 }

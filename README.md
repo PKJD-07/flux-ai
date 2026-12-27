@@ -1,270 +1,186 @@
-# flux-ai
+# Flux AI
 
-Flux AI is an AI-powered personal finance platform that helps users understand, manage, and improve their financial life through transaction tracking, budgeting, analytics, financial reports, and an intelligent financial assistant.
+A personal finance web app for people in India. Record what you earn and spend in rupees, set
+budgets and goals, and ask questions about your own figures. The app does all the maths; the AI
+only explains it, and an answer containing a figure the app did not give it is thrown away.
 
-## Features
+There is a read-only demo at `/demo` that needs no account.
 
-### Core Features
-- **Transaction Management**: Track income and expenses with categories, payment methods, notes, and recurring transactions
-- **Budget Management**: Create and monitor budgets with progress tracking, alerts, and visual indicators
-- **Dashboard & Analytics**: Real-time financial overview with charts, spending trends, and category breakdowns
-- **Reports**: Generate detailed financial reports with filtering and export capabilities
-- **Settings**: Manage recurring transactions, import/export data via CSV, and hierarchical category management
+| Overview | Ask Flux |
+|---|---|
+| ![Overview](docs/screenshots/overview.png) | ![Ask Flux](docs/screenshots/ask-flux.png) |
 
-### AI-Powered Features
-- **Ask Flux**: Intelligent financial assistant for natural language queries about your finances
-- **Smart Categorization**: AI-assisted transaction categorization
-- **Financial Insights**: Personalized spending analysis and recommendations
+| Budgets | Goals |
+|---|---|
+| ![Budgets](docs/screenshots/budgets.png) | ![Goals](docs/screenshots/goals.png) |
 
-## Tech Stack
+The screenshots show sample data.
 
-### Frontend
-- **React 18** with TypeScript
-- **Vite** for fast development and building
-- **Tailwind CSS** for styling
-- **Framer Motion** for animations
-- **React Router** for navigation
-- **Recharts** for data visualization
-- **Zustand** for state management
-- **Lucide React** for icons
-- **Axios** for API communication
-- **date-fns** for date handling
+## What it does
 
-### Backend
-- **FastAPI** (Python 3.12+)
-- **SQLAlchemy 2.0** with async support
-- **PostgreSQL** (via asyncpg)
-- **Alembic** for database migrations
-- **Pydantic v2** for data validation
-- **APScheduler** for recurring transaction processing
-- **Anthropic SDK** for AI features
+- **Money in and out:** transactions with categories and subcategories, search and filters,
+  repeating payments (weekly, monthly, quarterly, yearly), a trash you can restore from
+- **Planning:** monthly budgets, savings goals, bank and cash accounts with transfers
+- **Pages:** overview, income, expenses, cash flow, savings, and short money lessons
+- **Ask Flux:** questions about your figures, with plain answers written by the app when there is
+  no AI key or the AI is unavailable
+- **Your data:** CSV import and export, download everything, delete your account
+- Sign in with Google. You must be 18 or older
 
-## Project Structure
+## Run it on your computer
 
-```
-flux-ai/
-├── backend/                 # FastAPI backend
-│   ├── app/
-│   │   ├── api/            # API routes
-│   │   ├── core/           # Core configuration
-│   │   ├── db/             # Database models & session
-│   │   ├── models/         # SQLAlchemy models
-│   │   ├── schemas/        # Pydantic schemas
-│   │   ├── services/       # Business logic
-│   │   └── main.py         # App entry point
-│   ├── alembic/            # Database migrations
-│   ├── tests/              # Backend tests
-│   └── pyproject.toml      # Python dependencies
-├── frontend/                # React frontend
-│   ├── src/
-│   │   ├── components/     # Reusable UI components
-│   │   ├── pages/          # Page components
-│   │   ├── services/       # API services
-│   │   ├── store/          # Zustand stores
-│   │   ├── types/          # TypeScript types
-│   │   ├── utils/          # Utility functions
-│   │   ├── App.tsx         # Main app component
-│   │   └── main.tsx        # Entry point
-│   ├── package.json        # Frontend dependencies
-│   ├── vite.config.ts      # Vite configuration
-│   ├── tailwind.config.js  # Tailwind configuration
-│   └── tsconfig.json       # TypeScript configuration
-└── README.md               # This file
-```
+You need Python 3.14 (3.11 or newer works), Node.js 20 or newer, and a free
+[Neon](https://neon.tech) database. The commands are for Windows Command Prompt.
 
-## Getting Started
+**1. Database.** In a Neon project, create two databases: `flux_dev` and `flux_test`. Copy each
+connection string from **Connect**.
 
-### Prerequisites
-- Node.js 18+
-- Python 3.12+
-- A free [Neon](https://neon.tech) account (online PostgreSQL)
-- pnpm (recommended) or npm
+**2. Backend.**
 
-### Database Setup (Neon)
-
-1. Create a project in the Neon console.
-2. Create two databases in it: `flux_dev` for the app and `flux_test` for the tests.
-3. Open **Connect** and copy the connection string of each database, exactly as shown.
-4. Put them in `backend/.env` as `DATABASE_URL` and `TEST_DATABASE_URL` (see below).
-
-Neon sleeps after 5 idle minutes, so the first request after a break takes a little longer.
-
-### Backend Setup
-
-```bash
+```bat
 cd backend
-
-# Create virtual environment
 python -m venv venv
-source venv/bin/activate  # On Windows: venv\Scripts\activate
+venv\Scripts\activate
+pip install -r requirements.txt
+pip install -e ".[test]" -c requirements.txt
+copy ..\.env.example .env
+```
 
-# Install dependencies
-pip install -e ".[test]"
+Fill in `.env` (see below), then:
 
-# Set up environment variables
-cp ../.env.example .env
-# Edit .env with your Neon connection strings and API keys
-
-# Run database migrations
+```bat
 alembic upgrade head
-
-# Start development server
 uvicorn app.main:app --reload --port 8000
 ```
 
-### Frontend Setup
+**3. Frontend**, in a second window:
 
-```bash
+```bat
 cd frontend
-
-# Install dependencies
 npm install
-
-# Start development server
 npm run dev
 ```
 
-## Environment Variables
+Open http://localhost:5173.
 
-Create a `.env` file in the backend directory:
+**4. Sign-in.** In Google Cloud Console, create an OAuth client ID (type: Web application) with
+`http://localhost:5173` under **Authorized JavaScript origins**. Put the ID in `backend\.env` as
+`GOOGLE_CLIENT_ID` and in `frontend\.env.local` as `VITE_GOOGLE_CLIENT_ID`.
 
-```env
-# Database (paste the Neon connection strings as they are)
-DATABASE_URL=postgresql://USER:PASSWORD@HOST/flux_dev?sslmode=require&channel_binding=require
-TEST_DATABASE_URL=postgresql://USER:PASSWORD@HOST/flux_test?sslmode=require&channel_binding=require
+Without Google, run `python -m app.demo` in `backend` and follow what it prints.
 
-# AI
-GROQ_API_KEY=your-groq-api-key
+## Environment variables
 
-# Sign-in (see .env.example for the rest)
-APP_ENV=development   # leave out in production
-JWT_SECRET=at-least-32-random-characters
-GOOGLE_CLIENT_ID=your-id.apps.googleusercontent.com
-```
+### Backend (`backend/.env`)
 
-Create `frontend/.env.local` with `VITE_GOOGLE_CLIENT_ID=` set to the same client ID, and add
-`http://localhost:5173` to the client's Authorized JavaScript origins in Google Cloud Console.
-To try the app without Google, run `python -m app.demo` in `backend`.
+| Name | Needed | What it is |
+|---|---|---|
+| `DATABASE_URL` | yes | The app's database, as Neon shows it |
+| `TEST_DATABASE_URL` | for tests | A database the tests may wipe. Its name must contain `test` |
+| `APP_ENV` | locally | `development` on your computer. Anything else, or missing, means production |
+| `JWT_SECRET` | yes | Signs the session cookie. At least 32 random characters |
+| `GOOGLE_CLIENT_ID` | yes | The OAuth client ID, not the client secret |
+| `FRONTEND_ORIGINS` | yes | The website's address. Comma-separated if more than one |
+| `AI_PROVIDER` | no | `groq` (default) or `gemini` |
+| `AI_API_KEY` | no | Without it the app writes the answers itself |
+| `AI_BASE_URL`, `AI_MODEL` | no | Blank means the provider's default |
+| `AI_GEMINI_PAID` | no | `true` only for a billed Gemini key. Otherwise only demo data is sent to Gemini |
+| `AI_USER_DAILY_LIMIT`, `AI_USER_DAILY_INSIGHTS_LIMIT`, `AI_APP_DAILY_LIMIT` | no | AI calls a day (20, 5, 150) |
+| `JWT_EXPIRATION_MINUTES` | no | Session length (10080, which is 7 days) |
+| `SENTRY_DSN` | no | Where error reports go. Blank sends nothing |
+| `RECEIPTS_ENABLED`, `RECEIPTS_DIR` | no | Off: there is no upload screen yet |
 
-The tests delete everything in `TEST_DATABASE_URL`, so its database name must contain `test`.
+In production the server refuses to start with a missing, short or default `JWT_SECRET`, without
+`GOOGLE_CLIENT_ID`, or if `FRONTEND_ORIGINS` is not an `https://` address.
 
-## API Documentation
+### Frontend (`frontend/.env.local`, or the host's settings)
 
-Once the backend is running, visit:
-- **Swagger UI**: http://localhost:8000/docs
-- **ReDoc**: http://localhost:8000/redoc
+| Name | What it is |
+|---|---|
+| `VITE_API_BASE` | `/api/v1`, already set in `frontend/.env` |
+| `VITE_GOOGLE_CLIENT_ID` | The same client ID as the backend |
+| `VITE_SITE_URL` | The live address, so shared links show a picture |
+| `VITE_SENTRY_DSN` | Where browser error reports go. Blank sends nothing |
 
-## Key API Endpoints
+These are built into the website, so never put a secret in one.
 
-### Transactions
-- `GET /api/v1/transactions` - List transactions with filters
-- `POST /api/v1/transactions` - Create transaction
-- `GET /api/v1/transactions/{id}` - Get transaction
-- `PATCH /api/v1/transactions/{id}` - Update transaction
-- `DELETE /api/v1/transactions/{id}` - Delete transaction
-- `GET /api/v1/transactions/recurring/series` - List recurring series
-- `POST /api/v1/transactions/import/preview` - Preview CSV import
-- `POST /api/v1/transactions/import/confirm` - Confirm CSV import
-- `GET /api/v1/transactions/export` - Export transactions as CSV
+## Tests
 
-### Categories
-- `GET /api/v1/categories` - List categories (hierarchical)
-- `POST /api/v1/categories` - Create category
-- `PATCH /api/v1/categories/{id}` - Update category
-- `DELETE /api/v1/categories/{id}` - Soft delete category
-- `POST /api/v1/categories/{id}/restore` - Restore deleted category
+Backend tests **wipe** the database in `TEST_DATABASE_URL`.
 
-### Budgets
-- `GET /api/v1/budgets` - List budgets
-- `POST /api/v1/budgets` - Create budget
-- `GET /api/v1/budgets/progress` - Get budget progress
-- `PATCH /api/v1/budgets/{id}` - Update budget
-- `DELETE /api/v1/budgets/{id}` - Delete budget
-
-### Reports
-- `GET /api/v1/reports/summary` - Financial summary
-- `GET /api/v1/reports/spending-by-category` - Spending by category
-- `GET /api/v1/reports/monthly-trend` - Monthly spending trend
-- `GET /api/v1/reports/income-vs-expense` - Income vs expense comparison
-
-### AI Assistant
-- `POST /api/v1/ask` - Ask Flux financial questions
-
-## Development
-
-### Running Tests
-
-```bash
-# Backend tests
+```bat
 cd backend
 pytest
-
-# Frontend tests
-cd frontend
-npm run test
 ```
 
-### Type Checking
-
-```bash
-# Frontend
+```bat
 cd frontend
 npx tsc --noEmit
-```
-
-### Building for Production
-
-```bash
-# Frontend
-cd frontend
+npx vitest run
 npm run build
+npm run e2e
 ```
 
-### Database Migrations
+`npm run e2e` runs the browser tests in your installed Google Chrome. It starts its own backend
+on the test database, with a test-only sign-in and a fake AI, so don't run it at the same time as
+`pytest`. GitHub runs all of these on every pull request, on a temporary database.
 
-```bash
-# Create new migration
-cd backend
-alembic revision --autogenerate -m "description"
+## How it is built
 
-# Apply migrations
-alembic upgrade head
-
-# Rollback
-alembic downgrade -1
+```
+Browser ──► Vercel (the website) ──/api/*──► Render (FastAPI) ──► Neon (PostgreSQL)
+                                                   └──► Groq or Gemini
 ```
 
-## Data Model Highlights
+The browser only ever talks to one address, so the session cookie is a normal first-party cookie.
 
-### Money Handling
-- All monetary values stored as `DECIMAL(19,4)` in PostgreSQL
-- Python `decimal.Decimal` for precise calculations
-- String serialization in JSON APIs to prevent floating-point errors
+- **Frontend:** React 18, TypeScript, Vite, Tailwind, React Router, Zustand, Recharts. `/` is a
+  separate landing page (`index.html`); every other page is the app (`app.html`)
+- **Backend:** FastAPI, async SQLAlchemy 2, Alembic, Pydantic, APScheduler for repeating payments
+- **Money:** `Decimal` in Python, `NUMERIC` in the database, strings in JSON. Never floats
+- **Privacy between users:** every query is filtered by the signed-in user, and every ID sent by
+  the browser is checked to belong to them
+- **Dates:** "today" is the date in India (Asia/Kolkata)
+- **Sessions:** an `HttpOnly` cookie; signing out makes older copies useless. Changes are accepted
+  only from the website's own address
 
-### Soft Delete Pattern
-- Entities use `deleted_at TIMESTAMPTZ` column
-- Soft-deleted records excluded from normal queries
-- Restore capability for accidental deletions
+```
+backend/
+  app/api/         routes            app/services/   the logic
+  app/models/      tables            app/schemas/    request and response shapes
+  alembic/         migrations        tests/          tests, and the browser-test server
+frontend/
+  src/pages/       screens           src/components/ parts of screens
+  src/services/    API calls         src/demo/       the saved data behind /demo
+  e2e/             browser tests
+scripts/           database backup and restore
+render.yaml        the backend's hosting settings
+```
 
-### Recurring Transactions
-- Template-based with materialized future instances
-- `recurring_parent_id` links instances to template
-- Configurable frequencies: daily, weekly, monthly, yearly
+## API
 
-### Hierarchical Categories
-- Self-referential `parent_category_id` 
-- 11 seeded default categories
-- Maximum depth of 2 levels
-- Visual tree representation in UI
+Everything is under `/api/v1`. Only `/health` and `/auth/google` work signed out.
+While running locally, the full list with shapes is at http://localhost:8000/docs.
 
-## Contributing
+| Area | Routes |
+|---|---|
+| Sign-in | `POST /auth/google`, `GET /auth/me`, `POST /auth/sign-out` |
+| Transactions | `GET`, `POST /transactions`; `GET`, `PATCH`, `DELETE /transactions/{id}`; `POST /transactions/{id}/restore`, `/pause`, `/resume`; `DELETE /transactions/{id}/permanent`; `GET /transactions/trash`, `/transactions/recurring-series`; `POST /transactions/recurring/top-up` |
+| Categories | `GET`, `POST /categories`; `PATCH`, `DELETE /categories/{id}`; `POST /categories/{id}/restore` |
+| Budgets | `GET`, `POST /budgets`; `GET`, `PATCH`, `DELETE /budgets/{id}`; `POST /budgets/{id}/restore`, `/budgets/copy-previous` |
+| Pages | `GET /dashboard/overview`, `/income`, `/expenses`, `/cash-flow`, `/summary`, `/spending-by-category`, `/spending-by-top-category`, `/spending-trend`, `/compare`, `/budget-progress` |
+| Accounts | `GET`, `POST /accounts`; `PATCH`, `DELETE /accounts/{id}`; `GET`, `POST /transfers`; `DELETE /transfers/{id}` |
+| Goals | `GET`, `POST /goals`; `PATCH`, `DELETE /goals/{id}`; `GET`, `POST /goals/{id}/contributions` |
+| AI | `POST /ai/ask`, `GET /ai/insights`, `GET /ai/suggestions` |
+| CSV | `GET /import-export/export/csv`; `POST /import-export/import/csv/preview`, `/confirm` |
+| Your data | `GET /account/export`, `DELETE /account` |
+| Lessons | `GET`, `POST /learn/done` |
 
-1. Fork the repository
-2. Create a feature branch
-3. Make your changes
-4. Run tests and type checks
-5. Submit a pull request
+## Putting it online
+
+See [docs/DEPLOY.md](docs/DEPLOY.md): Vercel, Render and Neon, all on free plans, plus backups and
+error reports.
 
 ## License
 
-MIT License - see LICENSE file for details
+MIT. See [LICENSE](LICENSE).

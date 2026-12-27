@@ -1,97 +1,57 @@
 import { useState, useCallback, useRef } from 'react';
 import { aiApi } from '../services/api';
-import type { AIAskRequest, AIAskResponse } from '../types';
+import type { AIExchange } from '../types';
 
 export interface ChatMessage {
-  id: string;
+  id: number;
   role: 'user' | 'assistant';
   content: string;
   timestamp: Date;
-  isLoading?: boolean;
+  notice?: string | null; // why the answer was not written by the AI
+  failed?: boolean;
 }
 
-export function useAI() {
-  const [messages, setMessages] = useState<ChatMessage[]>([]);
+// `opening` is an insight the user clicked, shown as the first message
+export function useAI(opening?: string) {
+  const [messages, setMessages] = useState<ChatMessage[]>(() =>
+    opening ? [{ id: 0, role: 'assistant', content: opening, timestamp: new Date() }] : []
+  );
   const [isLoading, setIsLoading] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const messageIdRef = useRef(0);
+  const nextId = useRef(1);
+  const exchanges = useRef<AIExchange[]>([]); // the last 3, so follow-ups make sense
+  const chat = useRef(0); // goes up when cleared, so a late answer is dropped
 
-  const addMessage = useCallback((message: ChatMessage) => {
-    setMessages((prev: ChatMessage[]) => [...prev, message]);
-  }, []);
-
-  const updateMessage = useCallback((id: string, content: string, isLoading = false) => {
-    setMessages((prev: ChatMessage[]) =>
-      prev.map((msg: ChatMessage) => (msg.id === id ? { ...msg, content, isLoading } : msg))
-    );
-  }, []);
-
-  const generateId = useCallback((prefix: string) => {
-    messageIdRef.current += 1;
-    return `${prefix}-${Date.now()}-${messageIdRef.current}`;
+  const add = useCallback((message: Omit<ChatMessage, 'id' | 'timestamp'>) => {
+    const id = nextId.current++;
+    setMessages((prev) => [...prev, { ...message, id, timestamp: new Date() }]);
   }, []);
 
   const ask = useCallback(
     async (question: string, month: number, year: number) => {
-      if (!question.trim()) return;
-
-      setError(null);
-      const userMessage: ChatMessage = {
-        id: generateId('user'),
-        role: 'user',
-        content: question,
-        timestamp: new Date(),
-      };
-
-      const assistantId = generateId('assistant');
-      const assistantMessage: ChatMessage = {
-        id: assistantId,
-        role: 'assistant',
-        content: '',
-        timestamp: new Date(),
-        isLoading: true,
-      };
-
-      setMessages((prev: ChatMessage[]) => [...prev, userMessage, assistantMessage]);
+      const current = chat.current;
+      add({ role: 'user', content: question });
       setIsLoading(true);
-
       try {
-        const request: AIAskRequest = {
-          question,
-          context_month: month,
-          context_year: year,
-        };
-        const res = await aiApi.ask(request);
-        const data: AIAskResponse = res.data;
-        updateMessage(assistantId, data.answer, false);
+        const { data } = await aiApi.ask({ question, context_month: month, context_year: year, history: exchanges.current });
+        if (current !== chat.current) return;
+        add({ role: 'assistant', content: data.answer, notice: data.notice });
+        exchanges.current = [...exchanges.current, { question, answer: data.answer.slice(0, 2000) }].slice(-3);
       } catch (err) {
-        const errorMessage =
-          err instanceof Error ? err.message : 'Failed to get response';
-        setError(errorMessage);
-        updateMessage(
-          assistantId,
-          'Sorry, I encountered an error. Please try again.',
-          false
-        );
+        if (current !== chat.current) return;
+        add({ role: 'assistant', content: err instanceof Error ? err.message : 'Something went wrong', failed: true });
       } finally {
-        setIsLoading(false);
+        if (current === chat.current) setIsLoading(false);
       }
     },
-    [generateId, updateMessage]
+    [add]
   );
 
   const clearMessages = useCallback(() => {
+    chat.current += 1;
+    exchanges.current = [];
     setMessages([]);
-    setError(null);
+    setIsLoading(false);
   }, []);
 
-  return {
-    messages,
-    isLoading,
-    error,
-    ask,
-    addMessage,
-    updateMessage,
-    clearMessages,
-  };
+  return { messages, isLoading, ask, clearMessages };
 }

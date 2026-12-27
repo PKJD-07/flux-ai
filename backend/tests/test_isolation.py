@@ -31,6 +31,13 @@ ID_ROUTES = [
     ("GET", "/receipts/{receipt_id}", None),
     ("DELETE", "/receipts/{receipt_id}", None),
     ("GET", "/receipts/transaction/{transaction_id}", None),
+    ("PATCH", "/accounts/{account_id}", {"name": "Mine now"}),
+    ("DELETE", "/accounts/{account_id}", None),
+    ("DELETE", "/transfers/{transfer_id}", None),
+    ("PATCH", "/goals/{goal_id}", {"name": "Mine now"}),
+    ("DELETE", "/goals/{goal_id}", None),
+    ("GET", "/goals/{goal_id}/contributions", None),
+    ("POST", "/goals/{goal_id}/contributions", {"amount": "1", "date": "2026-08-10"}),
 ]
 
 
@@ -64,9 +71,23 @@ async def a_data(users):
     res = await a.post(
         "/receipts", data={"transaction_id": tx["id"]}, files={"file": ("a.png", b"png", "image/png")}
     )
+    receipt = res.json()["id"]
+    opening = {"type": "cash", "opening_balance": "10", "opening_date": "2026-01-01"}
+    account = (await a.post("/accounts", json={"name": "A private wallet", **opening})).json()["id"]
+    second = (await a.post("/accounts", json={"name": "A private jar", **opening})).json()["id"]
+    res = await a.post(
+        "/transfers", json={"from_account_id": account, "to_account_id": second, "amount": "1", "date": "2026-08-10"}
+    )
+    transfer = res.json()["id"]
+    res = await a.post(
+        "/goals",
+        json={"name": "A private trip", "icon": "✈", "target_amount": "10", "target_date": "2027-01-01",
+              "monthly_contribution": "0"},
+    )
     return {
+        "account_id": account, "transfer_id": transfer, "goal_id": res.json()["id"],
         "category_id": category, "tx_id": tx["id"], "series_id": series["id"],
-        "budget_id": budget, "receipt_id": res.json()["id"], "transaction_id": tx["id"],
+        "budget_id": budget, "receipt_id": receipt, "transaction_id": tx["id"],
     }
 
 
@@ -108,13 +129,14 @@ async def test_every_route_needs_a_session(make_client):
     from app.main import app
 
     client = make_client(user_id=None)
-    public = {"/api/v1/auth/google", "/health"}
+    public = {"/api/v1/auth/google", "/health", "/api/v1/health"}
     checked = 0
     for path, methods in app.openapi()["paths"].items():
         if path in public:
             continue
         url = path.removeprefix("/api/v1")
-        for name in ("tx_id", "category_id", "budget_id", "receipt_id", "transaction_id"):
+        names = ("tx_id", "category_id", "budget_id", "receipt_id", "transaction_id")
+        for name in names + ("account_id", "transfer_id", "goal_id"):
             url = url.replace("{%s}" % name, MISSING_ID)
         for method in methods:
             res = await client.request(method.upper(), url)
@@ -165,6 +187,9 @@ async def test_b_lists_and_totals_hold_nothing_of_a(users, a_data):
         "/dashboard/compare?month1=7&year1=2026&month2=8&year2=2026",
         "/dashboard/budget-progress?month=8&year=2026",
         "/ai/insights?month=8&year=2026",
+        "/accounts",
+        "/transfers",
+        "/goals",
         "/import-export/export/csv",
         f"/import-export/export/csv?category_id={theirs}",
         "/account/export",

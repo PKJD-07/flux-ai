@@ -10,7 +10,7 @@ from app.database import Base, SessionLocal
 from app.models.user import User
 from app.services.account import USER_TABLES
 from tests.test_api import add_transaction, category_id
-from tests.test_fixes import fake_groq, new_category
+from tests.test_fixes import fake_ai, new_category, reworded
 from tests.test_isolation import new_user
 
 
@@ -36,9 +36,15 @@ async def ask(client, question="How much?"):
     return await client.post("/ai/ask", json=body)
 
 
+async def with_spending(client):
+    """A user with no records is answered without the AI, so give them some."""
+    await add_transaction(client, await category_id(client, "Food"))
+    return client
+
+
 async def fill(client, monkeypatch):
     """Put at least one row in every table the app writes for a user."""
-    fake_groq(monkeypatch, ["answer"] * 10)
+    fake_ai(monkeypatch, ["answer"] * 10)
     food = await category_id(client, "Food")
     await add_transaction(client, food, is_recurring=True, recurring_frequency="monthly", description="Rent")
     await client.post("/budgets", json={"category_id": food, "monthly_limit": "100", "month": 8, "year": 2026})
@@ -152,10 +158,10 @@ async def test_csv_import_matches_categories_of_the_row_type(client):
 # AI limits
 
 async def test_each_user_has_a_daily_question_limit(make_client, monkeypatch):
-    calls = fake_groq(monkeypatch, ["answer"] * 10)
+    calls = fake_ai(monkeypatch, ["answer"] * 10)
     monkeypatch.setattr(get_settings(), "ai_user_daily_limit", 2)
-    a = await new_user(make_client, "asker")
-    b = await new_user(make_client, "other")
+    a = await with_spending(await new_user(make_client, "asker"))
+    b = await with_spending(await new_user(make_client, "other"))
 
     for question in ("one", "two"):
         assert (await ask(a, question)).status_code == 200
@@ -168,10 +174,10 @@ async def test_each_user_has_a_daily_question_limit(make_client, monkeypatch):
 
 
 async def test_the_whole_app_has_a_daily_limit(make_client, monkeypatch):
-    calls = fake_groq(monkeypatch, ["answer"] * 10)
+    calls = fake_ai(monkeypatch, ["answer"] * 10)
     monkeypatch.setattr(get_settings(), "ai_app_daily_limit", 1)
-    a = await new_user(make_client, "first")
-    b = await new_user(make_client, "second")
+    a = await with_spending(await new_user(make_client, "first"))
+    b = await with_spending(await new_user(make_client, "second"))
 
     assert (await ask(a)).status_code == 200
     res = await ask(b)
@@ -181,33 +187,34 @@ async def test_the_whole_app_has_a_daily_limit(make_client, monkeypatch):
 
     # Insights still show, in plain words
     food = await category_id(b, "Food")
-    await add_transaction(b, food)
+    await b.post("/budgets", json={"category_id": food, "monthly_limit": "100", "month": 8, "year": 2026})
     res = await b.get("/ai/insights?month=8&year=2026")
     assert res.status_code == 200, res.text
-    assert res.json()[0]["description"].startswith("You spent")
+    assert res.json()[0]["description"].startswith("You've spent")
     assert len(calls) == 1
 
 
 async def test_questions_arriving_together_cannot_pass_the_limit(client, monkeypatch):
-    calls = fake_groq(monkeypatch, ["answer"] * 10)
+    calls = fake_ai(monkeypatch, ["answer"] * 10)
     monkeypatch.setattr(get_settings(), "ai_user_daily_limit", 2)
+    await with_spending(client)
     results = await asyncio.gather(*(ask(client, f"question {n}") for n in range(5)))
     assert sorted(r.status_code for r in results) == [200, 200, 429, 429, 429]
     assert len(calls) == 2
 
 
 async def test_insights_use_one_request_and_have_their_own_limit(client, monkeypatch):
-    calls = fake_groq(monkeypatch, ['{"sentences": ["one", "two"]}'] * 3)
+    calls = fake_ai(monkeypatch, [reworded] * 3)
     monkeypatch.setattr(get_settings(), "ai_user_daily_insights_limit", 1)
     food = await category_id(client, "Food")
     await add_transaction(client, food)
     await client.post("/budgets", json={"category_id": food, "monthly_limit": "100", "month": 8, "year": 2026})
     url = "/ai/insights?month=8&year=2026"
 
-    assert [i["description"] for i in (await client.get(url)).json()] == ["one", "two"]
+    assert [i["description"].startswith("Hey! ") for i in (await client.get(url)).json()] == [True]
     assert len(calls) == 1
     await add_transaction(client, food)  # new numbers, but no refreshes left today
-    assert (await client.get(url)).json()[0]["description"].startswith("You spent")
+    assert (await client.get(url)).json()[0]["description"].startswith("You've spent")  # the budget comes first
     assert len(calls) == 1
     data = (await client.get("/account/export")).json()
     assert data["ai_usage"] == [{"day": data["ai_usage"][0]["day"], "kind": "insights", "count": 1}]

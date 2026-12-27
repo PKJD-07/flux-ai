@@ -4,6 +4,7 @@ import { authApi } from './services/api';
 import { AppShell } from './components/layout/AppShell';
 import { Button } from './components/ui/Button';
 import { Skeleton } from './components/ui/Skeleton';
+import { WakeNotice } from './components/ui/WakeNotice';
 import { useTheme } from './hooks/useTheme';
 import { useAuthStore } from './store/useAuthStore';
 
@@ -35,11 +36,14 @@ function RequireAuth() {
 }
 
 // Page components
-import { Dashboard, Transactions, Budgets, AskFlux, Settings } from './pages';
+import { Overview, Income, Expenses, CashFlow, Savings, Goals, Accounts, Transactions, Budgets, AskFlux, Settings } from './pages';
 import { SignIn } from './pages/SignIn';
 import { Privacy } from './pages/Privacy';
 import { Terms } from './pages/Terms';
-import { ComingNext } from './pages/ComingNext';
+
+// Loaded only when a lesson is wanted
+const Learn = lazy(() => import('./pages/Learn'));
+const Lesson = lazy(() => import('./pages/Lesson'));
 
 // The component gallery exists only on the dev server, not in the built app
 const UiPreview = import.meta.env.DEV ? lazy(() => import('./pages/UiPreview')) : null;
@@ -77,6 +81,8 @@ function App() {
   }, []);
 
   return (
+    <>
+    <WakeNotice />
     <Routes>
       <Route path="/signin" element={<SignIn />} />
       <Route path="/privacy" element={<Privacy />} />
@@ -88,23 +94,26 @@ function App() {
       )}
       <Route element={<RequireAuth />}>
         <Route element={<AppShell />}>
-          <Route path="/" element={<Dashboard />} />
+          {/* "/" is the public landing page, which is a separate file */}
+          <Route path="/" element={<Navigate to="/overview" replace />} />
           <Route path="/transactions" element={<Transactions />} />
           <Route path="/budgets" element={<Budgets />} />
           <Route path="/ask-flux" element={<AskFlux />} />
           <Route path="/settings" element={<Settings />} />
-          <Route path="/overview" element={<Navigate to="/" replace />} />
-          <Route path="/income" element={<ComingNext label="Finances" title="Income" />} />
-          <Route path="/expenses" element={<ComingNext label="Finances" title="Expenses" />} />
-          <Route path="/cash-flow" element={<ComingNext label="Finances" title="Cash Flow" />} />
-          <Route path="/savings" element={<ComingNext label="Finances" title="Savings" />} />
-          <Route path="/goals" element={<ComingNext label="Planning" title="Goals" />} />
-          <Route path="/learn" element={<ComingNext label="Planning" title="Learn" />} />
-          <Route path="/accounts" element={<ComingNext label="Tools" title="Accounts" />} />
+          <Route path="/overview" element={<Overview />} />
+          <Route path="/income" element={<Income />} />
+          <Route path="/expenses" element={<Expenses />} />
+          <Route path="/cash-flow" element={<CashFlow />} />
+          <Route path="/savings" element={<Savings />} />
+          <Route path="/goals" element={<Goals />} />
+          <Route path="/learn" element={<Suspense fallback={null}><Learn /></Suspense>} />
+          <Route path="/learn/:slug" element={<Suspense fallback={null}><Lesson /></Suspense>} />
+          <Route path="/accounts" element={<Accounts />} />
         </Route>
       </Route>
-      <Route path="*" element={<Navigate to="/" replace />} />
+      <Route path="*" element={<Navigate to="/overview" replace />} />
     </Routes>
+    </>
   );
 }
 

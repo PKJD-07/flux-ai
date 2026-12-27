@@ -1,35 +1,103 @@
+"""One OpenAI-compatible client for whichever AI provider is set, and the answer cache."""
 import hashlib
 import json
 import logging
 from datetime import datetime, timedelta, timezone
+
+from openai import APIConnectionError, APIStatusError, AsyncOpenAI, InternalServerError
 from sqlalchemy import select, delete
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from openai import AsyncOpenAI
-
 from app.config import get_settings
 from app.models.ai_cache import AIInsightCache
-from app.services.aggregation import (
-    get_monthly_summary,
-    get_spending_by_category,
-    get_spending_by_top_category,
-)
-from app.services.budgets import compute_budget_progress
-from app.services.ai_limits import AILimitReached, count_ai_call
+from app.models.user import User
+from app.services.auth import DEMO_SUB
 
 logger = logging.getLogger(__name__)
-MAX_PHRASED = 5
+
+# provider: (base URL, model), used when AI_BASE_URL or AI_MODEL is left blank
+PROVIDERS = {
+    "groq": ("https://api.groq.com/openai/v1", "openai/gpt-oss-120b"),
+    "gemini": ("https://generativelanguage.googleapis.com/v1beta/openai/", "gemini-3.5-flash-lite"),
+}
+TIMEOUT_SECONDS = 15
+MAX_TOKENS = 1500  # reasoning models spend some of this before they answer
+
+LIMIT_MESSAGE = "The AI service has reached its limit for now. Try again in a little while."
+UNAVAILABLE_MESSAGE = "The AI service is not answering right now."
+NOT_SET_UP_MESSAGE = "AI answers are not switched on."
 
 
-def _groq_client(api_key: str):
-    # No silent retries: each request we make is one request counted
-    return AsyncOpenAI(api_key=api_key, base_url="https://api.groq.com/openai/v1", max_retries=0, timeout=20)
+class AIUnavailable(Exception):
+    """The provider could not give an answer. The message is safe to show."""
+
+    def __init__(self, message: str = UNAVAILABLE_MESSAGE):
+        super().__init__(message)
+        self.message = message
 
 
-def _cache_key(user_id: str, query_type: str, params: dict) -> tuple[str, str, str]:
-    h = hashlib.sha256(json.dumps(params, sort_keys=True).encode()).hexdigest()
-    return user_id, query_type, h
+def provider_config() -> tuple[str, str]:
+    """(base URL, model) in use."""
+    settings = get_settings()
+    base_url, model = PROVIDERS.get(settings.ai_provider.strip().lower(), ("", ""))
+    return settings.ai_base_url or base_url, settings.ai_model or model
+
+
+async def ai_available(db: AsyncSession, user_id: str) -> bool:
+    """Whether this user's figures may be sent to the provider at all."""
+    settings = get_settings()
+    base_url, model = provider_config()
+    if not settings.ai_api_key or not base_url or not model:
+        return False
+    # Judged by the address too, so a Google URL under another name is still covered
+    google = settings.ai_provider.strip().lower() == "gemini" or "googleapis.com" in base_url
+    if google and not settings.ai_gemini_paid:
+        return await db.scalar(select(User.google_sub).where(User.id == user_id)) == DEMO_SUB
+    return True
+
+
+async def complete(messages: list[dict], before_retry=None) -> str:
+    """One answer from the provider, retried once if it timed out or the server failed.
+
+    `before_retry` is awaited before the second request and can refuse it by returning False.
+    """
+    settings = get_settings()
+    base_url, model = provider_config()
+    # The client's own retries are off, so that each request we make can be counted
+    client = AsyncOpenAI(api_key=settings.ai_api_key, base_url=base_url, max_retries=0, timeout=TIMEOUT_SECONDS)
+    extra = {}
+    if "gpt-oss" in model or model.startswith("gemini"):
+        extra["reasoning_effort"] = "low"  # other models reject this setting
+
+    try:
+        for attempt in (1, 2):
+            try:
+                response = await client.chat.completions.create(
+                    model=model, messages=messages, max_tokens=MAX_TOKENS, **extra
+                )
+                choice = response.choices[0]
+                answer = (choice.message.content or "").strip()
+                if not answer or getattr(choice, "finish_reason", None) == "length":  # cut off
+                    raise AIUnavailable()
+                return answer
+            except (APIConnectionError, InternalServerError) as error:  # a timeout is a connection error
+                # Only the kind of error: its message can repeat what was sent
+                logger.warning("AI request failed: %s", type(error).__name__)
+                if attempt == 2 or (before_retry and not await before_retry()):
+                    raise AIUnavailable() from None
+            except APIStatusError as error:
+                logger.warning("AI request refused: status %s", error.status_code)
+                if error.status_code in (413, 429):  # too large, or too many
+                    raise AIUnavailable(LIMIT_MESSAGE) from None
+                raise AIUnavailable() from None
+            except AIUnavailable:
+                raise
+            except Exception as error:  # an odd reply must not break the page
+                logger.warning("AI request failed: %s", type(error).__name__)
+                raise AIUnavailable() from None
+    finally:
+        await client.close()
 
 
 async def get_cached_or_compute(
@@ -39,7 +107,7 @@ async def get_cached_or_compute(
     params: dict,
     compute_fn,
 ):
-    _, _, h = _cache_key(user_id, query_type, params)
+    h = hashlib.sha256(json.dumps(params, sort_keys=True).encode()).hexdigest()
 
     row = (
         await db.execute(
@@ -78,153 +146,3 @@ async def get_cached_or_compute(
     )
 
     return result
-
-
-async def ask_flux(
-    db: AsyncSession,
-    user_id: str,
-    question: str,
-    month: int,
-    year: int,
-) -> str:
-    summary = await get_monthly_summary(db, user_id, month, year)
-    by_cat = await get_spending_by_category(db, user_id, month, year)
-
-    snapshot = {
-        "summary": {k: str(v) for k, v in summary.items()},
-        "by_category": [
-            {"category": r["category"], "total": str(r["total"])} for r in by_cat
-        ],
-    }
-
-    settings = get_settings()
-    if not settings.groq_api_key:
-        return "AI service not configured. Please set GROQ_API_KEY."
-
-    async def _call():
-        await count_ai_call(db, user_id)  # only reached when the answer is not cached
-        client = _groq_client(settings.groq_api_key)
-        resp = await client.chat.completions.create(
-            model="llama-3.3-70b-versatile",
-            max_tokens=512,
-            messages=[
-                {
-                    "role": "system",
-                    "content": (
-                        "You are Flux AI, a personal-finance assistant. "
-                        "You receive PRE-COMPUTED numbers only. Never do arithmetic. "
-                        "Phrase a concise natural-language answer."
-                    ),
-                },
-                {
-                    "role": "user",
-                    "content": f"Question: {question}\nComputed data (JSON): {json.dumps(snapshot)}",
-                },
-            ],
-        )
-        return resp.choices[0].message.content
-
-    # The numbers are part of the key: when they change, so does the answer
-    params = {"q": question, "m": month, "y": year, "data": snapshot}
-    return await get_cached_or_compute(db, user_id, "ask", params, _call)
-
-
-async def get_insights(
-    db: AsyncSession,
-    user_id: str,
-    month: int,
-    year: int,
-) -> list[dict]:
-    insights = []
-
-    # 1. Spending insight - top category
-    by_cat = await get_spending_by_category(db, user_id, month, year)
-    if by_cat:
-        top = max(by_cat, key=lambda x: x["total"])
-        insights.append(
-            {
-                "type": "spending",
-                "title": f"Top spending: {top['category']}",
-                "description": f"You spent \u20b9{top['total']:.2f} on {top['category']} this month.",
-                "data": {"category": top["category"], "amount": str(top["total"])},
-            }
-        )
-
-    # 2. Budget warning insight
-    budgets = await compute_budget_progress(db, user_id, month, year)
-    for b in budgets:
-        if b["status"] in ("warning", "over"):
-            spent_pct = (
-                b["spent"] / b["monthly_limit"] * 100
-                if b["monthly_limit"] > 0
-                else 0
-            )
-            insights.append(
-                {
-                    "type": "budget_warning",
-                    "title": f"Budget {'exceeded' if b['status'] == 'over' else 'near limit'}: {b['category_name']}",
-                    "description": f"You've spent {spent_pct:.0f}% of your \u20b9{b['monthly_limit']:.2f} {b['category_name']} budget.",
-                    "data": {
-                        "category_id": b["category_id"],
-                        "spent": str(b["spent"]),
-                        "limit": str(b["monthly_limit"]),
-                        "status": b["status"],
-                    },
-                }
-            )
-
-    # 3. Positive insight - savings rate
-    summary = await get_monthly_summary(db, user_id, month, year)
-    if summary["savings_rate"] > 0.2:
-        insights.append(
-            {
-                "type": "positive",
-                "title": "Great savings rate!",
-                "description": f"You saved {summary['savings_rate'] * 100:.0f}% of your income this month.",
-                "data": {
-                    "savings_rate": str(summary["savings_rate"]),
-                    "savings": str(summary["savings"]),
-                },
-            }
-        )
-
-    settings = get_settings()
-    if not settings.groq_api_key or not insights:
-        return insights
-
-    async def _phrase():
-        # One request for all of them, so a user with many budgets costs no more than anyone else
-        await count_ai_call(db, user_id, insights=True)
-        chosen = insights[:MAX_PHRASED]
-        resp = await _groq_client(settings.groq_api_key).chat.completions.create(
-            model="llama-3.3-70b-versatile",
-            max_tokens=1024,
-            response_format={"type": "json_object"},
-            messages=[
-                {
-                    "role": "system",
-                    "content": (
-                        "You are Flux AI, a personal-finance assistant. "
-                        "Rephrase each sentence in a friendly, conversational tone, "
-                        "under 2 sentences each. Keep every number and name. "
-                        'Reply with JSON like {"sentences": ["..."]}, in the same order.'
-                    ),
-                },
-                {"role": "user", "content": json.dumps([i["description"] for i in chosen])},
-            ],
-        )
-        sentences = json.loads(resp.choices[0].message.content)["sentences"]
-        if len(sentences) != len(chosen) or not all(isinstance(s, str) and s for s in sentences):
-            raise ValueError("The AI did not return one sentence for each insight")
-        phrased = [{**i, "description": s} for i, s in zip(chosen, sentences)]
-        return phrased + insights[MAX_PHRASED:]
-
-    params = {"m": month, "y": year, "insights": insights}
-    try:
-        return await get_cached_or_compute(db, user_id, "insights", params, _phrase)
-    except AILimitReached:
-        return insights
-    except Exception:
-        # The plain sentences are still correct, so show those (and do not cache them)
-        logger.exception("Could not phrase insights")
-        return insights

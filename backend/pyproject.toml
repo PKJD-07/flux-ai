@@ -17,6 +17,8 @@ dependencies = [
   # Google's official library to verify sign-in tokens, and the HTTP client it needs
   "google-auth>=2.40",
   "requests>=2.32",
+  # Error reports, with everything personal removed (app/errors.py)
+  "sentry-sdk>=3.1",
 ]
 
 [project.optional-dependencies]

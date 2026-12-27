@@ -9,6 +9,7 @@ from pydantic import BaseModel, ConfigDict
 from app.api.deps import get_current_user_id, get_db
 from app.schemas.common import UUIDStr
 from app.schemas.transaction import TransactionCreate, TransactionUpdate, TransactionOut, TransactionPage
+from app.services.aggregation import has_transactions
 from app.services.categories import check_kind, get_active_category, get_own_category
 from app.services.transactions import (
     create_transaction,
@@ -19,6 +20,7 @@ from app.services.transactions import (
     TransactionFilters,
 )
 from app.services import recurring
+from app.services.wealth import get_own_account
 from app.models.recurring_series import RecurringSeries
 from app.models.transaction import Transaction
 from app.models.user import User
@@ -36,6 +38,7 @@ class RecurringSeriesOut(BaseModel):
     amount: Decimal
     type: str
     category_id: str
+    account_id: str | None
     description: str | None
     payment_method: str | None
     notes: str | None
@@ -62,7 +65,9 @@ async def _get_series(db: AsyncSession, user_id: str, tx_id: str) -> RecurringSe
 
 
 async def _check_category_change(db: AsyncSession, user_id: str, current, changes: dict):
-    """Check an edit to the category or type of a transaction or series."""
+    """Check an edit to the category, type or account of a transaction or series."""
+    if changes.get("account_id"):
+        await get_own_account(db, user_id, changes["account_id"])
     category_id = changes.get("category_id") or current.category_id
     kind = changes.get("type") or current.type
     if category_id != current.category_id:
@@ -84,6 +89,7 @@ async def get_transactions(
     is_recurring: Optional[bool] = Query(None),
     recurring_only: Optional[bool] = Query(None),
     include_deleted: bool = Query(False),
+    q: Optional[str] = Query(None, max_length=100),
     sort: str = Query("date"),
     page: int = Query(1, ge=1),
     page_size: int = Query(50, ge=1, le=200),
@@ -101,17 +107,14 @@ async def get_transactions(
         is_recurring=is_recurring,
         recurring_only=recurring_only,
         include_deleted=include_deleted,
+        # Postgres cannot search for a NUL character
+        q=q.replace("\0", "").strip() if q else None,
         sort=sort,
         page=page,
         page_size=page_size,
     )
     result = await list_transactions(db, user_id, filters)
-    return {
-        "total": result["total"],
-        "page": result["page"],
-        "page_size": result["page_size"],
-        "rows": result["rows"],
-    }
+    return {**result, "has_any": await has_transactions(db, user_id)}
 
 
 @router.get("/recurring-series", response_model=list[RecurringSeriesOut])
@@ -232,12 +235,7 @@ async def get_trash(
         page_size=page_size,
     )
     result = await list_transactions(db, user_id, filters)
-    return {
-        "total": result["total"],
-        "page": result["page"],
-        "page_size": result["page_size"],
-        "rows": result["rows"],
-    }
+    return {**result, "has_any": await has_transactions(db, user_id)}
 
 
 @router.post("", response_model=TransactionOut, status_code=201)

@@ -7,6 +7,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
 from app.config import get_settings
+from app.errors import report
 
 logger = logging.getLogger(__name__)
 
@@ -24,8 +25,11 @@ def install_security(app: FastAPI):
         else:
             try:
                 response = await call_next(request)
-            except Exception:
+            except Exception as error:
                 logger.exception("Request %s failed: %s %s", request_id, request.method, request.url.path)
+                # The route as written in the code ("/budgets/{budget_id}"), not the address asked for
+                route = getattr(request.scope.get("route"), "path", "")
+                report(error, route=route, request_id=request_id)
                 response = JSONResponse(
                     {"detail": f"Something went wrong. Please try again. (Reference: {request_id})",
                      "request_id": request_id},

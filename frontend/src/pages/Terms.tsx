@@ -16,7 +16,7 @@ export function Terms() {
         <p className="text-sm">
           <Link to="/privacy" className="underline">Privacy</Link>
           {' · '}
-          <Link to="/" className="underline">Back to Flux AI</Link>
+          <a href="/" className="underline">Back to Flux AI</a>
         </p>
       </article>
     </div>

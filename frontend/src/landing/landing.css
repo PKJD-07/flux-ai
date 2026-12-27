@@ -1,0 +1,29 @@
+/* Scroll scenes. ".in" is added once a scene comes into view. */
+html {
+  scroll-behavior: smooth;
+}
+
+.reveal .rise,
+.reveal .from-left,
+.reveal .from-right {
+  opacity: 0;
+  transition: opacity 0.8s ease, transform 0.9s cubic-bezier(0.4, 0, 0.2, 1);
+}
+.reveal .rise { transform: translateY(28px); }
+.reveal .from-left { transform: translateX(-40px); }
+.reveal .from-right { transform: translateX(40px); }
+
+.reveal.in .rise,
+.reveal.in .from-left,
+.reveal.in .from-right {
+  opacity: 1;
+  transform: none;
+}
+
+/* A bar that draws itself */
+.reveal .grow {
+  transform: scaleX(0);
+  transform-origin: left;
+  transition: transform 1.1s cubic-bezier(0.4, 0, 0.2, 1) 0.2s;
+}
+.reveal.in .grow { transform: none; }

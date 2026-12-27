@@ -27,12 +27,23 @@ SIGN_IN_PER_MINUTE = 10
 sign_in_attempts: dict[str, deque] = defaultdict(deque)
 
 
+def visitor_address(request: Request) -> str:
+    # Live, every request arrives through Vercel and Render, so the connection's own address
+    # is theirs. Vercel writes the visitor's address first in this header. Someone calling
+    # Render directly can make it up and so get around this limit
+    if get_settings().is_production:
+        first = request.headers.get("x-forwarded-for", "").split(",")[0].strip()
+        if first:
+            return first[:45]  # the longest an IP address can be
+    return request.client.host if request.client else "unknown"
+
+
 def limit_sign_in(request: Request):
     now = time.monotonic()
-    ip = request.client.host if request.client else "unknown"
-    if len(sign_in_attempts) > 10_000:  # forget old addresses so memory stays small
-        for key in [k for k, q in sign_in_attempts.items() if not q or q[-1] <= now - 60]:
-            del sign_in_attempts[key]
+    ip = visitor_address(request)
+    # Made-up addresses must not fill the memory. Starting again costs no time, unlike searching
+    if len(sign_in_attempts) >= 10_000:
+        sign_in_attempts.clear()
     attempts = sign_in_attempts[ip]
     while attempts and attempts[0] <= now - 60:
         attempts.popleft()

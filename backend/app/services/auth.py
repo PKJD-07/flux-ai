@@ -13,6 +13,8 @@ from app.models.category import Category
 from app.models.user import User
 
 SESSION_COOKIE = "flux_session"
+# The sample-data user. A real Google "sub" is all digits, so this is never a real person
+DEMO_SUB = "demo"
 
 EXPENSE_CATEGORIES = (
     "Food", "Transport", "Shopping", "Entertainment", "Bills", "Housing",

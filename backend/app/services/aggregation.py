@@ -1,3 +1,4 @@
+from datetime import date
 from decimal import Decimal
 from sqlalchemy import select, func, extract
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -50,6 +51,75 @@ async def get_monthly_summary(
         "savings": Decimal(str(savings)),
         "savings_rate": Decimal(str(rate)),
     }
+
+
+async def get_monthly_totals(
+    db: AsyncSession, user_id: str, month: int, year: int, months: int
+):
+    """Income, expenses and net for the months ending at the chosen one, oldest first."""
+    chosen = date(year, month, 1)
+    first = add_months(chosen, 1 - months)
+    rows = (
+        await db.execute(
+            select(
+                extract("year", Transaction.date).label("y"),
+                extract("month", Transaction.date).label("m"),
+                Transaction.type,
+                func.sum(Transaction.amount),
+            )
+            .where(
+                Transaction.user_id == user_id,
+                Transaction.date >= first,
+                Transaction.date < add_months(chosen, 1),
+                Transaction.deleted_at.is_(None),
+                not_upcoming(),
+            )
+            .group_by("y", "m", Transaction.type)
+        )
+    ).all()
+    totals = {(int(y), int(m), kind): total for y, m, kind, total in rows}
+
+    result = []
+    for n in range(months):
+        d = add_months(first, n)
+        income = totals.get((d.year, d.month, "income"), ZERO)
+        expenses = totals.get((d.year, d.month, "expense"), ZERO)
+        result.append({
+            "year": d.year, "month": d.month,
+            "income": income, "expenses": expenses, "net": income - expenses,
+        })
+    return result
+
+
+async def get_recent_transactions(
+    db: AsyncSession, user_id: str, month: int, year: int, limit: int = 5
+):
+    """The latest transactions dated in the chosen month."""
+    first = date(year, month, 1)
+    return (
+        await db.execute(
+            select(Transaction)
+            .where(
+                Transaction.user_id == user_id,
+                Transaction.date >= first,
+                Transaction.date < add_months(first, 1),
+                Transaction.deleted_at.is_(None),
+                not_upcoming(),
+            )
+            .order_by(Transaction.date.desc(), Transaction.created_at.desc(), Transaction.id)
+            .limit(limit)
+        )
+    ).scalars().all()
+
+
+async def has_transactions(db: AsyncSession, user_id: str) -> bool:
+    """False for a new user. Trashed and upcoming rows do not count."""
+    found = await db.execute(
+        select(Transaction.id)
+        .where(Transaction.user_id == user_id, Transaction.deleted_at.is_(None), not_upcoming())
+        .limit(1)
+    )
+    return found.first() is not None
 
 
 async def get_spending_by_category(

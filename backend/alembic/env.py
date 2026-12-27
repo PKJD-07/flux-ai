@@ -1,12 +1,14 @@
 from logging.config import fileConfig
 from alembic import context
 from sqlalchemy.engine import Connection
-from app.database import engine, Base
+from sqlalchemy.pool import NullPool
+from app.database import engine, Base, direct_url, make_engine
 from app import models  # noqa: F401 ensure models imported
 
 config = context.config
 if config.config_file_name:
-    fileConfig(config.config_file_name)
+    # Keeps the app's own warnings, such as "Database not ready", in the build log
+    fileConfig(config.config_file_name, disable_existing_loggers=False)
 target_metadata = Base.metadata
 
 
@@ -23,9 +25,11 @@ def do_run_migrations(connection: Connection):
 
 
 async def run_migrations_online():
-    async with engine.connect() as connection:
+    # Neon advises against running migrations through its pooler
+    direct = make_engine(direct_url(engine.url), poolclass=NullPool)
+    async with direct.connect() as connection:
         await connection.run_sync(do_run_migrations)
-    await engine.dispose()
+    await direct.dispose()
 
 
 if context.is_offline_mode():

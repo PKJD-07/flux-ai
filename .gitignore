@@ -235,5 +235,14 @@ frontend/temp_*/
 frontend/tsc_output.txt
 /package-lock.json
 
+# Browser test output
+frontend/test-results/
+frontend/playwright-report/
+
+# Database backups hold everyone's records
+backups/
+*.dump
+*.dump.gpg
+
 # Approved visual design, read-only reference (never commit or ship)
 design-reference/

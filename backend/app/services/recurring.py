@@ -19,7 +19,7 @@ from app.services.receipts import remove_receipt_file
 STEP_MONTHS = {"monthly": 1, "quarterly": 3, "yearly": 12}
 MONTHS_AHEAD = 12
 # Copied from the series to every row it creates
-SERIES_FIELDS = ("amount", "type", "category_id", "description", "payment_method", "notes")
+SERIES_FIELDS = ("amount", "type", "category_id", "account_id", "description", "payment_method", "notes")
 
 
 def not_upcoming():

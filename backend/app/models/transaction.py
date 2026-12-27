@@ -16,6 +16,7 @@ class Transaction(Base):
     amount: Mapped[decimal.Decimal] = mapped_column(DECIMAL(19, 4), nullable=False)
     type: Mapped[str] = mapped_column(String(10), nullable=False)
     category_id: Mapped[str] = mapped_column(UUID(as_uuid=False), ForeignKey("categories.id"), nullable=False)
+    account_id: Mapped[str | None] = mapped_column(UUID(as_uuid=False), ForeignKey("accounts.id", ondelete="SET NULL"))
     description: Mapped[str | None] = mapped_column(String(500))
     date: Mapped[date] = mapped_column(Date, nullable=False)
     payment_method: Mapped[str | None] = mapped_column(String(50))

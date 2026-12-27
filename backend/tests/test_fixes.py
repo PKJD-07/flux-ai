@@ -225,8 +225,14 @@ async def test_upload_limit_is_2mb(client):
 
 # AI
 
-def fake_groq(monkeypatch, answers):
-    """Pretend to be Groq. Each call takes the next answer; an exception is raised."""
+def reworded(request):
+    """A fake rewording that keeps every figure and name."""
+    sentences = json.loads(request["messages"][-1]["content"])
+    return json.dumps({"sentences": [f"Hey! {s}" for s in sentences]})
+
+
+def fake_ai(monkeypatch, answers):
+    """Pretend to be the AI provider. Each call takes the next answer; an exception is raised."""
     calls = []
 
     async def create(**kwargs):
@@ -234,11 +240,16 @@ def fake_groq(monkeypatch, answers):
         answer = answers.pop(0)
         if isinstance(answer, Exception):
             raise answer
+        if callable(answer):
+            answer = answer(kwargs)
         return SimpleNamespace(choices=[SimpleNamespace(message=SimpleNamespace(content=answer))])
 
-    client_stub = SimpleNamespace(chat=SimpleNamespace(completions=SimpleNamespace(create=create)))
+    async def close():
+        pass
+
+    client_stub = SimpleNamespace(chat=SimpleNamespace(completions=SimpleNamespace(create=create)), close=close)
     monkeypatch.setattr(ai_client, "AsyncOpenAI", lambda **kwargs: client_stub)
-    monkeypatch.setattr(get_settings(), "groq_api_key", "test-key")
+    monkeypatch.setattr(get_settings(), "ai_api_key", "test-key")
     return calls
 
 
@@ -253,16 +264,17 @@ async def ask(client):
 
 
 async def test_not_configured_is_not_cached(client):
-    assert "not configured" in (await ask(client)).json()["answer"]
+    await add_transaction(client, await category_id(client, "Food"))
+    assert "not switched on" in (await ask(client)).json()["notice"]
     assert await cache_count() == 0
 
 
 async def test_answers_follow_the_data_and_errors_are_not_cached(client, monkeypatch):
-    calls = fake_groq(monkeypatch, [RuntimeError("down"), "one", "two"])
+    calls = fake_ai(monkeypatch, [RuntimeError("down"), "one", "two"])
     food = await category_id(client, "Food")
     await add_transaction(client, food)
 
-    assert (await ask(client)).status_code == 500
+    assert (await ask(client)).json()["source"] == "app"
     assert await cache_count() == 0
     assert (await ask(client)).json()["answer"] == "one"
     assert (await ask(client)).json()["answer"] == "one"  # cached
@@ -272,11 +284,13 @@ async def test_answers_follow_the_data_and_errors_are_not_cached(client, monkeyp
 
 
 async def test_insights_survive_an_ai_outage(client, monkeypatch):
-    fake_groq(monkeypatch, [RuntimeError("down")] * 5)
-    await add_transaction(client, await category_id(client, "Food"))
+    fake_ai(monkeypatch, [RuntimeError("down")] * 5)
+    food = await category_id(client, "Food")
+    await add_transaction(client, food)
+    await set_budget(client, food, limit="100")
     res = await client.get("/ai/insights?month=8&year=2026")
     assert res.status_code == 200, res.text
-    assert res.json()[0]["type"] == "spending"
+    assert res.json()[0]["type"] == "budget_warning"
     assert await cache_count() == 0
 
 

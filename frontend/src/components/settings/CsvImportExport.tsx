@@ -104,19 +104,19 @@ export function CsvImportExport() {
   return (
     <div className="space-y-6">
       {importError && (
-        <p className="text-sm text-red-500" role="alert">{importError}</p>
+        <p className="text-sm text-critical" role="alert">{importError}</p>
       )}
 
       {/* Export Section */}
       <motion.div
         initial={{ opacity: 0, y: 10 }}
         animate={{ opacity: 1, y: 0 }}
-        className="bg-white dark:bg-gray-800 rounded-xl p-6 border border-gray-200 dark:border-gray-700"
+        className="bg-surface rounded-xl p-6 border border-line"
       >
         <div className="flex items-center justify-between">
           <div>
-            <h3 className="text-lg font-semibold text-gray-900 dark:text-gray-100">Export Transactions</h3>
-            <p className="text-sm text-gray-500 dark:text-gray-400 mt-1">
+            <h3 className="text-lg font-semibold text-ink">Export Transactions</h3>
+            <p className="text-sm text-muted mt-1">
               Download your transactions as a CSV file for backup or analysis
             </p>
           </div>
@@ -139,19 +139,19 @@ export function CsvImportExport() {
         initial={{ opacity: 0, y: 10 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ delay: 0.1 }}
-        className="bg-white dark:bg-gray-800 rounded-xl p-6 border border-gray-200 dark:border-gray-700"
+        className="bg-surface rounded-xl p-6 border border-line"
       >
-        <h3 className="text-lg font-semibold text-gray-900 dark:text-gray-100 mb-4">Import Transactions</h3>
+        <h3 className="text-lg font-semibold text-ink mb-4">Import Transactions</h3>
 
         {importStage === 'file' && isImporting && (
-          <p className="text-sm text-gray-500 dark:text-gray-400 mb-2">Reading file...</p>
+          <p className="text-sm text-muted mb-2">Reading file...</p>
         )}
 
         {importStage === 'file' && (
-          <div className="border-2 border-dashed border-gray-300 dark:border-gray-600 rounded-lg p-8 text-center">
-            <FileText className="w-12 h-12 mx-auto text-gray-400 dark:text-gray-500 mb-4" />
-            <p className="text-gray-600 dark:text-gray-400 mb-2">Choose a CSV file to import</p>
-            <p className="text-sm text-gray-500 dark:text-gray-500 mb-4">Supports date, type, amount, category, description, payment_method, notes</p>
+          <div className="border-2 border-dashed border-line-em rounded-lg p-8 text-center">
+            <FileText className="w-12 h-12 mx-auto text-muted mb-4" />
+            <p className="text-ink-2 mb-2">Choose a CSV file to import</p>
+            <p className="text-sm text-muted mb-4">Supports date, type, amount, category, description, payment_method, notes</p>
             <Button variant="surface" onClick={() => document.getElementById('csv-import')?.click()}>
               <Upload className="w-4 h-4 mr-2" />
               Choose File
@@ -173,24 +173,24 @@ export function CsvImportExport() {
         {importStage === 'preview' && (
           <div className="space-y-4">
             <div className="flex items-center justify-between">
-              <h4 className="font-medium text-gray-900 dark:text-gray-100">Preview: {selectedFile?.name}</h4>
+              <h4 className="font-medium text-ink">Preview: {selectedFile?.name}</h4>
               <Button variant="ghost" size="sm" onClick={handleReset}>
                 <X className="w-4 h-4 mr-1" />
                 Cancel
               </Button>
             </div>
-            <div className="bg-gray-50 dark:bg-gray-700/50 rounded-lg p-4 max-h-60 overflow-auto">
+            <div className="bg-surface-el rounded-lg p-4 max-h-60 overflow-auto">
               <table className="w-full text-sm">
                 <thead>
-                  <tr className="border-b border-gray-200 dark:border-gray-700">
+                  <tr className="border-b border-line">
                     {headers.map((h) => (
-                      <th key={h} className="text-left p-2 font-medium text-gray-600 dark:text-gray-400">{h}</th>
+                      <th key={h} className="text-left p-2 font-medium text-ink-2">{h}</th>
                     ))}
                   </tr>
                 </thead>
                 <tbody>
                   {previewData.map((row, i) => (
-                    <tr key={i} className="border-b border-gray-100 dark:border-gray-800">
+                    <tr key={i} className="border-b border-line">
                       {headers.map((h) => (
                         <td key={h} className="p-2">{row[h]}</td>
                       ))}
@@ -199,7 +199,7 @@ export function CsvImportExport() {
                 </tbody>
               </table>
               {rowCount > previewData.length && (
-                <p className="text-sm text-gray-500 dark:text-gray-400 mt-2 text-center">
+                <p className="text-sm text-muted mt-2 text-center">
                   Showing {previewData.length} of {rowCount} rows
                 </p>
               )}
@@ -215,25 +215,25 @@ export function CsvImportExport() {
         {importStage === 'mapping' && (
           <div className="space-y-4">
             <div className="flex items-center justify-between">
-              <h4 className="font-medium text-gray-900 dark:text-gray-100">Map CSV Columns</h4>
+              <h4 className="font-medium text-ink">Map CSV Columns</h4>
               <Button variant="ghost" size="sm" onClick={goBackToPreview}>
                 <ChevronLeft className="w-4 h-4 mr-1" />
                 Back
               </Button>
             </div>
-            <p className="text-sm text-gray-500 dark:text-gray-400">
+            <p className="text-sm text-muted">
               Match each field to a column from your CSV. A blank or unknown category goes to "Other". Recurring settings are not imported.
             </p>
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               {FIELDS.map(({ key, label, required }) => (
                 <div key={key}>
-                  <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
-                    {label} {required && <span className="text-red-500">*</span>}
+                  <label className="block text-sm font-medium text-ink-2 mb-1">
+                    {label} {required && <span className="text-critical">*</span>}
                   </label>
                   <select
                     value={columnMapping[key] || ''}
                     onChange={(e) => setColumnMapping({ ...columnMapping, [key]: e.target.value })}
-                    className="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-800 text-gray-900 dark:text-gray-100 focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500"
+                    className="w-full px-3 py-2 border border-line-em rounded-lg bg-surface text-ink"
                   >
                     <option value="">-- Select column --</option>
                     {headers.map((h) => (
@@ -267,24 +267,24 @@ export function CsvImportExport() {
           >
             <div
               className={`w-16 h-16 mx-auto mb-4 rounded-full flex items-center justify-center ${
-                skipped ? 'bg-amber-100 dark:bg-amber-900/30' : 'bg-green-100 dark:bg-green-900/30'
+                skipped ? 'bg-warning-soft' : 'bg-income-soft'
               }`}
             >
               {skipped ? (
-                <AlertCircle className="w-8 h-8 text-amber-600 dark:text-amber-400" />
+                <AlertCircle className="w-8 h-8 text-warning" />
               ) : (
-                <Check className="w-8 h-8 text-green-600 dark:text-green-400" />
+                <Check className="w-8 h-8 text-income" />
               )}
             </div>
-            <h4 className="text-xl font-semibold text-gray-900 dark:text-gray-100 mb-2">
+            <h4 className="text-xl font-semibold text-ink mb-2">
               {result?.inserted ? 'Import finished' : 'Nothing was imported'}
             </h4>
-            <p className="text-gray-600 dark:text-gray-400 mb-6">
+            <p className="text-ink-2 mb-6">
               {result?.inserted} of {result?.total_parsed} rows imported
               {skipped > 0 && `, ${skipped} skipped`}
             </p>
             {result && result.errors.length > 0 && (
-              <ul className="text-sm text-left text-red-500 max-h-40 overflow-auto mb-6">
+              <ul className="text-sm text-left text-critical max-h-40 overflow-auto mb-6">
                 {result.errors.map((e) => (
                   <li key={`${e.row}-${e.field}`}>
                     Row {e.row}, {e.field}: {e.message}

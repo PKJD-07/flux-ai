@@ -1,4 +1,5 @@
-import axios from 'axios';
+import axios, { type InternalAxiosRequestConfig } from 'axios';
+import { isDemo } from '../demo/demoMode';
 import type {
   Transaction,
   Category,
@@ -15,21 +16,64 @@ import type {
   TransactionFilters,
   PaginatedResponse,
   User,
+  OverviewData,
+  IncomeData,
+  ExpensesData,
+  CashFlowData,
+  AccountsData,
+  AccountInput,
+  Transfer,
+  GoalsData,
+  GoalInput,
+  Contribution,
 } from '../types';
 import { useAuthStore } from '../store/useAuthStore';
+import { ensureAwake, forget, heard } from './wake';
+
+const baseURL = import.meta.env.VITE_API_BASE || '/api/v1';
 
 const api = axios.create({
-  baseURL: import.meta.env.VITE_API_BASE || '/api/v1',
+  baseURL,
   withCredentials: true, // send the session cookie
   headers: {
     'Content-Type': 'application/json',
   },
+  // The demo answers from a saved copy, so none of its requests reach the server
+  ...(isDemo && {
+    adapter: async (config: InternalAxiosRequestConfig) => (await import('../demo/demo')).demoAdapter(config),
+  }),
 });
 
+// After a quiet spell the server may be asleep, so wait for it before sending
+api.interceptors.request.use(async (config) => {
+  if (!isDemo) await ensureAwake(baseURL);
+  return config;
+});
+
+// Our server puts this header on every answer, so anything without it came from in front of it
+const fromServer = (response?: { headers: object }) => Boolean(response && 'x-request-id' in response.headers);
+
 api.interceptors.response.use(
-  (response) => response,
+  (response) => {
+    if (fromServer(response)) heard();
+    return response;
+  },
   async (error) => {
-    console.error('API Error:', error.response?.data || error.message);
+    const config = error.config as (InternalAxiosRequestConfig & { retried?: boolean }) | undefined;
+    let unconfirmed = false; // a save that may or may not have happened
+    if (fromServer(error.response)) {
+      heard();
+    } else if (config && !isDemo && (!error.response || [502, 503, 504].includes(error.response.status))) {
+      forget();
+      // Reading again is harmless. A save is never repeated: it may already have been done
+      if (config.method === 'get' && !config.retried) {
+        config.retried = true;
+        return api(config);
+      }
+      unconfirmed = config.method !== 'get';
+    }
+    // Not the body: it can hold what the user typed
+    console.error('API Error:', error.response?.status ?? error.message, error.config?.url);
     // Screens show error.message, so put the backend's own message there
     let data = error.response?.data;
     // Downloads ask for a blob, so their error body has to be read out of it
@@ -51,6 +95,8 @@ api.interceptors.response.use(
     } else if (error.response?.status >= 500) {
       error.message = 'The server hit an error. Please try again.';
     }
+    // Saying "try again" here could record the same money twice
+    if (unconfirmed) error.message = 'We could not confirm that this was saved. Check before trying again.';
     // The session ran out or was signed out elsewhere
     if (error.response?.status === 401) useAuthStore.getState().expire();
     return Promise.reject(error);
@@ -70,6 +116,33 @@ export const accountApi = {
   export: () => api.get('/account/export', { responseType: 'blob' }),
 
   delete: (confirm: string) => api.delete('/account', { data: { confirm } }),
+};
+
+// The user's bank and cash accounts (accountApi above is the sign-in account)
+export const bankApi = {
+  list: () => api.get<AccountsData>('/accounts'),
+  create: (data: AccountInput) => api.post('/accounts', data),
+  update: (id: string, data: AccountInput) => api.patch(`/accounts/${id}`, data),
+  delete: (id: string) => api.delete(`/accounts/${id}`),
+  transfers: () => api.get<Transfer[]>('/transfers'),
+  transfer: (data: { from_account_id: string; to_account_id: string; amount: string; date: string; note?: string }) =>
+    api.post('/transfers', data),
+  deleteTransfer: (id: string) => api.delete(`/transfers/${id}`),
+};
+
+export const goalApi = {
+  list: () => api.get<GoalsData>('/goals'),
+  create: (data: GoalInput) => api.post('/goals', data),
+  update: (id: string, data: Partial<GoalInput> & { saved?: string }) => api.patch(`/goals/${id}`, data),
+  delete: (id: string) => api.delete(`/goals/${id}`),
+  contributions: (id: string) => api.get<Contribution[]>(`/goals/${id}/contributions`),
+  contribute: (id: string, data: { amount: string; date: string; note?: string }) =>
+    api.post(`/goals/${id}/contributions`, data),
+};
+
+export const learnApi = {
+  done: () => api.get<string[]>('/learn/done'),
+  mark: (slug: string, done: boolean) => api.post('/learn/done', { slug, done }),
 };
 
 export const transactionApi = {
@@ -150,9 +223,24 @@ export const budgetApi = {
 
   restore: (id: string) =>
     api.post<Budget>(`/budgets/${id}/restore`),
+
+  copyPrevious: (month: number, year: number) =>
+    api.post<{ copied: number }>('/budgets/copy-previous', null, { params: { month, year } }),
 };
 
 export const dashboardApi = {
+  overview: (month: number, year: number) =>
+    api.get<OverviewData>('/dashboard/overview', { params: { month, year } }),
+
+  income: (month: number, year: number) =>
+    api.get<IncomeData>('/dashboard/income', { params: { month, year } }),
+
+  expenses: (month: number, year: number) =>
+    api.get<ExpensesData>('/dashboard/expenses', { params: { month, year } }),
+
+  cashFlow: (month: number, year: number) =>
+    api.get<CashFlowData>('/dashboard/cash-flow', { params: { month, year } }),
+
   summary: (month: number, year: number) =>
     api.get<DashboardSummary>('/dashboard/summary', { params: { month, year } }),
 
@@ -178,6 +266,9 @@ export const aiApi = {
 
   insights: (month: number, year: number) =>
     api.get<InsightCard[]>('/ai/insights', { params: { month, year } }),
+
+  suggestions: (month: number, year: number) =>
+    api.get<string[]>('/ai/suggestions', { params: { month, year } }),
 };
 
 export const importExportApi = {

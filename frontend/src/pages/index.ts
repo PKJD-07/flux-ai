@@ -1,4 +1,10 @@
-export { Dashboard } from './Dashboard';
+export { Overview } from './Overview';
+export { Income } from './Income';
+export { Expenses } from './Expenses';
+export { CashFlow } from './CashFlow';
+export { Savings } from './Savings';
+export { Goals } from './Goals';
+export { Accounts } from './Accounts';
 export { Transactions } from './Transactions';
 export { Budgets } from './Budgets';
 export { AskFlux } from './AskFlux';

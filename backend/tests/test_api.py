@@ -211,9 +211,9 @@ async def test_csv_import_rejects_oversized_values_and_ignores_blank_columns(cli
 
 
 async def test_insights_are_cached_as_a_list(client, db_engine, monkeypatch):
-    from tests.test_fixes import fake_groq
+    from tests.test_fixes import fake_ai, reworded
 
-    fake_groq(monkeypatch, ['{"sentences": ["one", "two"]}'] * 2)  # only AI-phrased insights are cached
+    fake_ai(monkeypatch, [reworded] * 2)  # only AI-phrased insights are cached
     food = await category_id(client, "Food")
     await add_transaction(client, food)
     await client.post("/budgets", json={"category_id": food, "monthly_limit": "100", "month": 8, "year": 2026})
@@ -221,7 +221,8 @@ async def test_insights_are_cached_as_a_list(client, db_engine, monkeypatch):
 
     first = await client.get(url)
     assert first.status_code == 200, first.text
-    assert {i["type"] for i in first.json()} == {"spending", "budget_warning"}
+    assert {i["type"] for i in first.json()} == {"budget_warning"}
+    assert first.json()[0]["description"].startswith("Hey! ")
     assert (await client.get(url)).json() == first.json()
 
     # An expired entry is refreshed, not duplicated

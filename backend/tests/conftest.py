@@ -8,37 +8,26 @@ import httpx
 import pytest
 import pytest_asyncio
 from sqlalchemy import select, text
-from sqlalchemy.engine import make_url
 
-from app.config import Settings
+from tests.guard import checked_test_url
 
 BACKEND_DIR = Path(__file__).resolve().parents[1]
 USER_ID = "00000000-0000-0000-0000-000000000001"
 
 # Tests drop every table, so they only ever run against a test database
-settings = Settings()
-test_url = settings.test_database_url
-if not test_url:
-    raise pytest.UsageError("Set TEST_DATABASE_URL in backend/.env before running the tests.")
-# These would override the host or name checked below
-if {"host", "database"} & set(make_url(test_url).query):
-    raise pytest.UsageError("Refusing to run: remove 'host' and 'database' from the TEST_DATABASE_URL parameters.")
-
-
-def database_of(url):
-    """Which database a URL points at. Neon's pooled and direct hosts are the same one."""
-    parsed = make_url(url)
-    return (parsed.host or "").replace("-pooler", ""), parsed.port or 5432, parsed.database
-
-
-if settings.database_url and database_of(test_url) == database_of(settings.database_url):
-    raise pytest.UsageError("Refusing to run: TEST_DATABASE_URL points at the same database as DATABASE_URL.")
-if "test" not in (make_url(test_url).database or "").lower():
-    raise pytest.UsageError("Refusing to run: the TEST_DATABASE_URL database name must contain 'test'.")
+try:
+    test_url = checked_test_url()
+except ValueError as error:
+    raise pytest.UsageError(str(error))
 
 # Point the whole app at the test database before the engine is created
 os.environ["DATABASE_URL"] = test_url
-os.environ["GROQ_API_KEY"] = ""  # no real AI calls from tests
+os.environ["AI_API_KEY"] = ""  # no real AI calls from tests
+os.environ["AI_PROVIDER"] = "groq"
+os.environ["AI_BASE_URL"] = ""
+os.environ["AI_MODEL"] = ""
+os.environ["AI_GEMINI_PAID"] = "false"
+os.environ["SENTRY_DSN"] = ""  # no error reports from tests
 # Fixed settings, so the tests do not depend on what is in backend/.env
 os.environ["APP_ENV"] = "development"
 os.environ["JWT_SECRET"] = "test-only-secret-that-is-long-enough-to-use"
@@ -92,6 +81,11 @@ async def clean_database(db_engine):
             "DELETE FROM receipts",
             "DELETE FROM transactions",
             "DELETE FROM budgets",
+            "DELETE FROM goal_contributions",
+            "DELETE FROM goals",
+            "DELETE FROM transfers",
+            "DELETE FROM accounts",
+            "DELETE FROM lessons_done",
             f"DELETE FROM categories WHERE is_custom OR user_id <> '{USER_ID}'",
             "UPDATE categories SET deleted_at = NULL",
             # A migration test can reset this

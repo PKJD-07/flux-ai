@@ -5,8 +5,7 @@ import { Button } from '../ui/Button';
 import { TransactionForm, type TransactionPayload } from '../transactions/TransactionForm';
 import { transactionApi, categoryApi } from '../../services/api';
 import type { Transaction, RecurringSeries, Category } from '../../types';
-import { formatINR } from '../../utils/format';
-import { format } from 'date-fns';
+import { formatDate, formatINR } from '../../utils/format';
 
 export function RecurringManager() {
   const [series, setSeries] = useState<RecurringSeries[]>([]);
@@ -94,11 +93,11 @@ export function RecurringManager() {
   };
 
   const getTypeColor = (type: 'income' | 'expense') => {
-    return type === 'income' ? 'text-green-600 dark:text-green-400' : 'text-red-600 dark:text-red-400';
+    return type === 'income' ? 'text-income' : 'text-critical';
   };
 
   const getTypeBg = (type: 'income' | 'expense') => {
-    return type === 'income' ? 'bg-green-50 dark:bg-green-900/20' : 'bg-red-50 dark:bg-red-900/20';
+    return type === 'income' ? 'bg-income-soft' : 'bg-critical-soft';
   };
 
   const getFrequencyLabel = (freq?: string) => {
@@ -134,16 +133,16 @@ export function RecurringManager() {
             transition={{ delay: i * 0.05 }}
             className="animate-pulse"
           >
-            <div className="bg-white dark:bg-gray-800 rounded-xl p-4 border border-gray-200 dark:border-gray-700">
+            <div className="bg-surface rounded-xl p-4 border border-line">
               <div className="flex items-center justify-between">
                 <div className="flex items-center gap-3">
-                  <div className="w-10 h-10 bg-gray-200 dark:bg-gray-700 rounded-lg" />
+                  <div className="w-10 h-10 bg-surface-hi rounded-lg" />
                   <div>
-                    <div className="h-4 bg-gray-200 dark:bg-gray-700 rounded w-32" />
-                    <div className="h-3 bg-gray-200 dark:bg-gray-700 rounded w-24 mt-1" />
+                    <div className="h-4 bg-surface-hi rounded w-32" />
+                    <div className="h-3 bg-surface-hi rounded w-24 mt-1" />
                   </div>
                 </div>
-                <div className="h-6 bg-gray-200 dark:bg-gray-700 rounded w-24" />
+                <div className="h-6 bg-surface-hi rounded w-24" />
               </div>
             </div>
           </motion.div>
@@ -157,7 +156,7 @@ export function RecurringManager() {
       <motion.div
         initial={{ opacity: 0, y: -10 }}
         animate={{ opacity: 1, y: 0 }}
-        className="bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-800 text-red-700 dark:text-red-300 px-4 py-3 rounded-lg flex items-center justify-between"
+        className="bg-critical-soft border border-line-em text-critical px-4 py-3 rounded-lg flex items-center justify-between"
       >
         <span>{error}</span>
         <Button variant="ghost" size="sm" onClick={fetchSeries}>
@@ -173,10 +172,10 @@ export function RecurringManager() {
       <motion.div
         initial={{ opacity: 0 }}
         animate={{ opacity: 1 }}
-        className="text-center py-12 bg-white dark:bg-gray-800 rounded-xl border border-gray-200 dark:border-gray-700"
+        className="text-center py-12 bg-surface rounded-xl border border-line"
       >
-        <p className="text-gray-500 dark:text-gray-400">No recurring transactions</p>
-        <p className="text-sm text-gray-400 dark:text-gray-500 mt-1">
+        <p className="text-muted">No recurring transactions</p>
+        <p className="text-sm text-muted mt-1">
           Recurring transactions will appear here once created
         </p>
       </motion.div>
@@ -195,11 +194,11 @@ export function RecurringManager() {
           initial={{ opacity: 0, y: 10 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ delay: index * 0.05, duration: 0.2 }}
-          className="bg-white dark:bg-gray-800 rounded-xl border border-gray-200 dark:border-gray-700 overflow-hidden"
+          className="bg-surface rounded-xl border border-line overflow-hidden"
         >
           <button
             onClick={() => toggleExpand(s.id)}
-            className="w-full p-4 flex items-center gap-3 text-left hover:bg-gray-50 dark:hover:bg-gray-700/50 transition-colors"
+            className="w-full p-4 flex items-center gap-3 text-left hover:bg-surface-hi transition-colors"
           >
             <div
               className={`w-10 h-10 rounded-lg flex items-center justify-center ${getTypeBg(s.type)} flex-shrink-0`}
@@ -217,15 +216,15 @@ export function RecurringManager() {
             </div>
             <div className="flex-1 min-w-0">
               <div className="flex items-center gap-2">
-                <h4 className="font-medium text-gray-900 dark:text-gray-100 truncate">
+                <h4 className="font-medium text-ink truncate">
                   {s.description}
                 </h4>
-                <span className="px-2 py-0.5 text-xs bg-purple-50 dark:bg-purple-900/30 text-purple-700 dark:text-purple-300 rounded">
+                <span className="px-2 py-0.5 text-xs bg-surface-el text-accent rounded">
                   {getFrequencyLabel(s.frequency)}
                 </span>
               </div>
-              <div className="flex items-center gap-3 text-sm text-gray-500 dark:text-gray-400 mt-1">
-                <span>{s.paused ? 'Paused' : `Next: ${s.upcoming.length > 0 ? format(new Date(s.upcoming[0].date), 'MMM d, yyyy') : 'none'}`}</span>
+              <div className="flex items-center gap-3 text-sm text-muted mt-1">
+                <span>{s.paused ? 'Paused' : `Next: ${s.upcoming.length > 0 ? formatDate(s.upcoming[0].date) : 'none'}`}</span>
                 <span>• {s.upcoming.length} upcoming</span>
               </div>
             </div>
@@ -235,7 +234,7 @@ export function RecurringManager() {
                 {formatINR(parseFloat(s.amount))}
               </span>
               <ChevronDown
-                className={`w-5 h-5 text-gray-400 transition-transform ${expandedSeries === s.id ? 'rotate-180' : ''}`}
+                className={`w-5 h-5 text-muted transition-transform ${expandedSeries === s.id ? 'rotate-180' : ''}`}
               />
             </div>
           </button>
@@ -245,49 +244,49 @@ export function RecurringManager() {
               initial={{ height: 0, opacity: 0 }}
               animate={{ height: 'auto', opacity: 1 }}
               exit={{ height: 0, opacity: 0 }}
-              className="border-t border-gray-100 dark:border-gray-700 bg-gray-50 dark:bg-gray-700/50"
+              className="border-t border-line bg-surface-el"
             >
               <div className="p-4 space-y-3">
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 text-sm">
                   <div>
-                    <p className="text-gray-500 dark:text-gray-400">Description</p>
-                    <p className="font-medium text-gray-900 dark:text-gray-100">{s.description}</p>
+                    <p className="text-muted">Description</p>
+                    <p className="font-medium text-ink">{s.description}</p>
                   </div>
                   <div>
-                    <p className="text-gray-500 dark:text-gray-400">Amount</p>
+                    <p className="text-muted">Amount</p>
                     <p className={`font-medium ${getTypeColor(s.type)}`}>
                       {s.type === 'income' ? '+' : '-'}
                       {formatINR(parseFloat(s.amount))}
                     </p>
                   </div>
                   <div>
-                    <p className="text-gray-500 dark:text-gray-400">Frequency</p>
-                    <p className="font-medium text-gray-900 dark:text-gray-100">{getFrequencyLabel(s.frequency)}</p>
+                    <p className="text-muted">Frequency</p>
+                    <p className="font-medium text-ink">{getFrequencyLabel(s.frequency)}</p>
                   </div>
                   <div>
-                    <p className="text-gray-500 dark:text-gray-400">Category</p>
-                    <p className="font-medium text-gray-900 dark:text-gray-100">{categoryName(s.category_id)}</p>
+                    <p className="text-muted">Category</p>
+                    <p className="font-medium text-ink">{categoryName(s.category_id)}</p>
                   </div>
                   <div>
-                    <p className="text-gray-500 dark:text-gray-400">Payment Method</p>
-                    <p className="font-medium text-gray-900 dark:text-gray-100">{s.payment_method || 'Not specified'}</p>
+                    <p className="text-muted">Payment Method</p>
+                    <p className="font-medium text-ink">{s.payment_method || 'Not specified'}</p>
                   </div>
                   <div>
-                    <p className="text-gray-500 dark:text-gray-400">Status</p>
-                    <p className="font-medium text-gray-900 dark:text-gray-100">
+                    <p className="text-muted">Status</p>
+                    <p className="font-medium text-ink">
                       {s.paused ? 'Paused' : 'Active'}
                     </p>
                   </div>
                 </div>
 
                 {s.notes && (
-                  <div className="pt-3 border-t border-gray-200 dark:border-gray-700">
-                    <p className="text-gray-500 dark:text-gray-400">Notes</p>
-                    <p className="text-sm text-gray-900 dark:text-gray-100 italic">{s.notes}</p>
+                  <div className="pt-3 border-t border-line">
+                    <p className="text-muted">Notes</p>
+                    <p className="text-sm text-ink italic">{s.notes}</p>
                   </div>
                 )}
 
-                <div className="flex items-center gap-2 pt-3 border-t border-gray-200 dark:border-gray-700">
+                <div className="flex items-center gap-2 pt-3 border-t border-line">
                   <Button variant="surface" size="sm" onClick={() => { setFormError(null); setEditing(s); }}>
                     <Edit className="w-4 h-4 mr-1" />
                     Edit Series
@@ -318,20 +317,20 @@ export function RecurringManager() {
                   </Button>
                 </div>
 
-                <div className="pt-3 border-t border-gray-200 dark:border-gray-700">
-                  <p className="text-sm font-medium text-gray-900 dark:text-gray-100 mb-2">Upcoming</p>
+                <div className="pt-3 border-t border-line">
+                  <p className="text-sm font-medium text-ink mb-2">Upcoming</p>
                   {s.upcoming.length === 0 ? (
-                    <p className="text-sm text-gray-500 dark:text-gray-400">No upcoming payments</p>
+                    <p className="text-sm text-muted">No upcoming payments</p>
                   ) : (
                     <div className="space-y-2 max-h-60 overflow-y-auto">
                       {s.upcoming.slice(0, 10).map((instance) => (
                         <div
                           key={instance.id}
-                          className="flex items-center justify-between p-2 bg-white dark:bg-gray-800 rounded-lg border border-gray-200 dark:border-gray-700"
+                          className="flex items-center justify-between p-2 bg-surface rounded-lg border border-line"
                         >
                           <div className="flex items-center gap-3">
-                            <span className="text-sm text-gray-500 dark:text-gray-400">
-                              {format(new Date(instance.date), 'MMM d, yyyy')}
+                            <span className="text-sm text-muted">
+                              {formatDate(instance.date)}
                             </span>
                             <span className={`font-medium ${getTypeColor(instance.type)}`}>
                               {instance.type === 'income' ? '+' : '-'}
@@ -339,14 +338,14 @@ export function RecurringManager() {
                             </span>
                           </div>
                           {instance.is_recurring && (
-                            <span className="px-2 py-0.5 text-xs bg-purple-50 dark:bg-purple-900/30 text-purple-700 dark:text-purple-300 rounded">
+                            <span className="px-2 py-0.5 text-xs bg-surface-el text-accent rounded">
                               Recurring
                             </span>
                           )}
                         </div>
                       ))}
                       {s.upcoming.length > 10 && (
-                        <p className="text-sm text-gray-500 dark:text-gray-400 text-center py-2">
+                        <p className="text-sm text-muted text-center py-2">
                           +{s.upcoming.length - 10} more
                         </p>
                       )}

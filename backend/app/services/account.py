@@ -9,15 +9,19 @@ from app.models.ai_cache import AIInsightCache
 from app.models.ai_usage import AIUsage
 from app.models.budget import Budget
 from app.models.category import Category
+from app.models.learn import LessonDone
 from app.models.receipt import Receipt
 from app.models.recurring_series import RecurringSeries
 from app.models.transaction import Transaction
 from app.models.user import User
-
-# Every table with a user_id, in an order that is safe to delete
+from app.models.wealth import Account, Goal, GoalContribution, Transfer
 from app.services.ai_limits import insights_scope
 
-USER_TABLES = (Receipt, AIInsightCache, RecurringSeries, Budget, Transaction, Category)
+# Every table with a user_id, in an order that is safe to delete
+USER_TABLES = (
+    Receipt, AIInsightCache, RecurringSeries, Budget, Transaction, Category,
+    GoalContribution, Goal, Transfer, Account, LessonDone,
+)
 
 
 def _plain(value):

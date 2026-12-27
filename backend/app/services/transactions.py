@@ -3,9 +3,11 @@ from decimal import Decimal
 from typing import Optional
 from sqlalchemy import select, update, func, or_, and_
 from sqlalchemy.orm import selectinload
+from app.models.category import Category
 from app.models.transaction import Transaction
 from app.services.categories import get_active_category
 from app.services import recurring
+from app.services.wealth import get_own_account
 from app.services.receipts import get_receipts_for_transaction
 
 
@@ -30,6 +32,7 @@ class TransactionFilters:
         page: int = 1,
         page_size: int = 50,
         only_deleted: bool = False,
+        q: Optional[str] = None,
     ):
         self.date_from = date_from
         self.date_to = date_to
@@ -45,15 +48,29 @@ class TransactionFilters:
         self.page = page
         self.page_size = page_size
         self.only_deleted = only_deleted
+        self.q = q
+
+
+# Ties are broken the same way every time, so paging never repeats or skips a row
+_SORTS = {
+    "date": (Transaction.date.desc(),),
+    "date_asc": (Transaction.date.asc(),),
+    "amount": (Transaction.amount.desc(), Transaction.date.desc()),
+    "amount_asc": (Transaction.amount.asc(), Transaction.date.desc()),
+    "category": (Transaction.category_id,),
+}
 
 
 async def create_transaction(db, user_id, data: dict) -> Transaction:
     await get_active_category(db, user_id, data["category_id"], data["type"])
+    if data.get("account_id"):
+        await get_own_account(db, user_id, data["account_id"])
     tx = Transaction(
         user_id=user_id,
         amount=data["amount"],
         type=data["type"],
         category_id=data["category_id"],
+        account_id=data.get("account_id"),
         description=data.get("description"),
         date=data["date"],
         payment_method=data.get("payment_method"),
@@ -138,7 +155,16 @@ async def list_transactions(db, user_id, filters: TransactionFilters):
     if filters.date_to:
         stmt = stmt.where(Transaction.date <= filters.date_to)
     if filters.category_id:
-        stmt = stmt.where(Transaction.category_id == filters.category_id)
+        # A parent category includes its subcategories, the same way budgets count them
+        stmt = stmt.where(Transaction.category_id.in_(
+            select(Category.id).where(
+                Category.user_id == user_id,
+                or_(Category.id == filters.category_id, Category.parent_category_id == filters.category_id),
+            )
+        ))
+    if filters.q:
+        # autoescape: a % or _ typed by the user is ordinary text
+        stmt = stmt.where(Transaction.description.icontains(filters.q, autoescape=True))
     if filters.type:
         stmt = stmt.where(Transaction.type == filters.type)
     if filters.amount_min is not None:
@@ -152,16 +178,24 @@ async def list_transactions(db, user_id, filters: TransactionFilters):
     if filters.recurring_only:
         stmt = stmt.where(Transaction.recurring_parent_id.is_(None), Transaction.recurring_frequency.isnot(None))
 
-    if filters.sort == "amount":
-        stmt = stmt.order_by(Transaction.amount.desc())
-    elif filters.sort == "category":
-        stmt = stmt.order_by(Transaction.category_id)
-    else:  # date
-        stmt = stmt.order_by(Transaction.date.desc())
+    # Count and totals cover every matching row, not just this page
+    matching = stmt.subquery()
+    by_type = {
+        kind: (count, amount)
+        for kind, count, amount in await db.execute(
+            select(matching.c.type, func.count(), func.sum(matching.c.amount)).group_by(matching.c.type)
+        )
+    }
+    total = sum(count for count, _ in by_type.values())
 
-    total = await db.scalar(select(func.count()).select_from(stmt.subquery()))
+    order = _SORTS.get(filters.sort, _SORTS["date"])
+    stmt = stmt.order_by(*order, Transaction.created_at.desc(), Transaction.id)
     offset = (filters.page - 1) * filters.page_size
     stmt = stmt.offset(offset).limit(filters.page_size)
     result = await db.execute(stmt)
     rows = result.scalars().all()
-    return {"total": total, "page": filters.page, "page_size": filters.page_size, "rows": rows}
+    return {
+        "total": total, "page": filters.page, "page_size": filters.page_size, "rows": rows,
+        "income_total": by_type.get("income", (0, Decimal("0")))[1],
+        "expense_total": by_type.get("expense", (0, Decimal("0")))[1],
+    }

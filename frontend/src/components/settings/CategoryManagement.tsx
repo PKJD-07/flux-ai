@@ -154,15 +154,15 @@ export function CategoryManagement({ categories, onCategoriesChange }: CategoryM
           animate={{ opacity: 1, x: 0 }}
           className={`flex items-center gap-3 p-3 rounded-lg border transition-colors ${
             isDeleted
-              ? 'border-red-200 dark:border-red-800 bg-red-50 dark:bg-red-900/10'
-              : 'border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800 hover:bg-gray-50 dark:hover:bg-gray-700/50'
+              ? 'border-line-em bg-critical-soft'
+              : 'border-line bg-surface hover:bg-surface-hi'
           }`}
           style={{ marginLeft: `${depth * 24}px` }}
         >
           {hasChildren ? (
             <button
               onClick={() => toggleExpand(category.id)}
-              className="p-1 text-gray-400 hover:text-gray-600 dark:hover:text-gray-300"
+              className="p-1 text-muted hover:text-ink-2"
               aria-label={isExpanded ? 'Collapse' : 'Expand'}
             >
               {isExpanded ? <ChevronDown className="w-4 h-4" /> : <ChevronRight className="w-4 h-4" />}
@@ -172,24 +172,24 @@ export function CategoryManagement({ categories, onCategoriesChange }: CategoryM
           )}
 
           <div className="flex-1 min-w-0">
-            <div className="flex items-center gap-2">
-              <h4 className={`font-medium truncate ${
-                isDeleted ? 'text-red-700 dark:text-red-400 line-through' : 'text-gray-900 dark:text-gray-100'
+            <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+              <h4 className={`font-medium break-words min-w-0 ${
+                isDeleted ? 'text-critical line-through' : 'text-ink'
               }`}>
                 {category.name}
               </h4>
               {category.kind === 'income' && (
-                <span className="px-2 py-0.5 text-xs bg-green-50 dark:bg-green-900/30 text-green-700 dark:text-green-300 rounded">
+                <span className="px-2 py-0.5 text-xs bg-income-soft text-income rounded">
                   Income
                 </span>
               )}
               {category.is_default && (
-                <span className="px-2 py-0.5 text-xs bg-gray-100 dark:bg-gray-700 text-gray-600 dark:text-gray-400 rounded">
+                <span className="px-2 py-0.5 text-xs bg-surface-el text-ink-2 rounded">
                   Default
                 </span>
               )}
               {category.is_custom && !category.is_default && (
-                <span className="px-2 py-0.5 text-xs bg-blue-50 dark:bg-blue-900/30 text-blue-700 dark:text-blue-300 rounded">
+                <span className="px-2 py-0.5 text-xs bg-surface-el text-accent rounded">
                   Custom
                 </span>
               )}
@@ -205,7 +205,7 @@ export function CategoryManagement({ categories, onCategoriesChange }: CategoryM
                 disabled={isLoading}
                 title="Restore"
               >
-                <RotateCcw className="w-4 h-4 text-green-500" />
+                <RotateCcw className="w-4 h-4 text-income" />
               </Button>
             ) : (
               <>
@@ -216,7 +216,7 @@ export function CategoryManagement({ categories, onCategoriesChange }: CategoryM
                   disabled={isLoading}
                   title="Edit"
                 >
-                  <Edit className="w-4 h-4 text-indigo-500" />
+                  <Edit className="w-4 h-4 text-accent" />
                 </Button>
                 <Button
                   variant="ghost"
@@ -225,7 +225,7 @@ export function CategoryManagement({ categories, onCategoriesChange }: CategoryM
                   disabled={isLoading}
                   title="Delete"
                 >
-                  <Trash2 className="w-4 h-4 text-red-500" />
+                  <Trash2 className="w-4 h-4 text-critical" />
                 </Button>
               </>
             )}
@@ -248,13 +248,13 @@ export function CategoryManagement({ categories, onCategoriesChange }: CategoryM
       <motion.div
         initial={{ opacity: 0, y: 10 }}
         animate={{ opacity: 1, y: 0 }}
-        className="flex items-center justify-between"
+        className="flex flex-wrap items-center justify-between gap-3"
       >
         <div>
-          <h3 className="text-lg font-semibold text-gray-900 dark:text-gray-100">
+          <h3 className="text-lg font-semibold text-ink">
             {showTrash ? 'Trashed Categories' : 'Categories'}
           </h3>
-          <p className="text-sm text-gray-500 dark:text-gray-400 mt-1">
+          <p className="text-sm text-muted mt-1">
             {showTrash ? 'Restore deleted categories' : 'Manage your income and expense categories'}
           </p>
         </div>
@@ -278,10 +278,10 @@ export function CategoryManagement({ categories, onCategoriesChange }: CategoryM
         <motion.div
           initial={{ opacity: 0, y: -10 }}
           animate={{ opacity: 1, y: 0 }}
-          className="bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-800 text-red-700 dark:text-red-300 px-4 py-3 rounded-lg flex items-center justify-between"
+          className="bg-critical-soft border border-line-em text-critical px-4 py-3 rounded-lg flex items-center justify-between"
         >
           <span>{error}</span>
-          <button onClick={() => setError(null)} className="text-red-500 hover:text-red-700">
+          <button onClick={() => setError(null)} className="text-critical hover:text-critical">
             <X className="w-4 h-4" />
           </button>
         </motion.div>
@@ -297,8 +297,8 @@ export function CategoryManagement({ categories, onCategoriesChange }: CategoryM
               transition={{ delay: i * 0.05 }}
               className="animate-pulse"
             >
-              <div className="bg-white dark:bg-gray-800 rounded-lg p-3 border border-gray-200 dark:border-gray-700">
-                <div className="h-5 bg-gray-200 dark:bg-gray-700 rounded w-40" />
+              <div className="bg-surface rounded-lg p-3 border border-line">
+                <div className="h-5 bg-surface-hi rounded w-40" />
               </div>
             </motion.div>
           ))}
@@ -307,9 +307,9 @@ export function CategoryManagement({ categories, onCategoriesChange }: CategoryM
         <motion.div
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
-          className="text-center py-12 bg-white dark:bg-gray-800 rounded-xl border border-gray-200 dark:border-gray-700"
+          className="text-center py-12 bg-surface rounded-xl border border-line"
         >
-          <p className="text-gray-500 dark:text-gray-400">
+          <p className="text-muted">
             {showTrash ? 'No trashed categories' : 'No categories found'}
           </p>
           {!showTrash && (
@@ -332,7 +332,7 @@ export function CategoryManagement({ categories, onCategoriesChange }: CategoryM
       <Modal isOpen={isFormOpen} onClose={() => setIsFormOpen(false)} title={editingCategory ? 'Edit Category' : 'New Category'}>
         <div className="space-y-4">
           <div>
-            <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
+            <label className="block text-sm font-medium text-ink-2 mb-1">
               Name *
             </label>
             <input
@@ -340,13 +340,13 @@ export function CategoryManagement({ categories, onCategoriesChange }: CategoryM
               value={formData.name}
               onChange={(e) => setFormData({ ...formData, name: e.target.value })}
               placeholder="e.g., Groceries"
-              className="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-800 text-gray-900 dark:text-gray-100 focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500"
+              className="w-full px-3 py-2 border border-line-em rounded-lg bg-surface text-ink"
               autoFocus
             />
           </div>
 
           <div>
-            <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
+            <label className="block text-sm font-medium text-ink-2 mb-1">
               Type
             </label>
             {/* Fixed after creation: past transactions depend on it */}
@@ -356,7 +356,7 @@ export function CategoryManagement({ categories, onCategoriesChange }: CategoryM
               onChange={(e) =>
                 setFormData({ ...formData, kind: e.target.value as Category['kind'], parent_id: undefined })
               }
-              className="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-800 text-gray-900 dark:text-gray-100 focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 disabled:opacity-60"
+              className="w-full px-3 py-2 border border-line-em rounded-lg bg-surface text-ink disabled:opacity-60"
             >
               <option value="expense">Expense</option>
               <option value="income">Income</option>
@@ -364,13 +364,13 @@ export function CategoryManagement({ categories, onCategoriesChange }: CategoryM
           </div>
 
           <div>
-            <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
+            <label className="block text-sm font-medium text-ink-2 mb-1">
               Parent Category (optional)
             </label>
             <select
               value={formData.parent_id || ''}
               onChange={(e) => setFormData({ ...formData, parent_id: e.target.value || undefined })}
-              className="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-800 text-gray-900 dark:text-gray-100 focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500"
+              className="w-full px-3 py-2 border border-line-em rounded-lg bg-surface text-ink"
             >
               <option value="">None (Top-level)</option>
               {getChildCategories(undefined)
@@ -382,7 +382,7 @@ export function CategoryManagement({ categories, onCategoriesChange }: CategoryM
           </div>
 
           {error && (
-            <p className="text-sm text-red-600 dark:text-red-400">{error}</p>
+            <p className="text-sm text-critical">{error}</p>
           )}
 
           <div className="flex justify-end gap-2">

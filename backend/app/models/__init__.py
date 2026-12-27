@@ -6,8 +6,11 @@ from app.models.receipt import Receipt
 from app.models.ai_cache import AIInsightCache
 from app.models.recurring_series import RecurringSeries
 from app.models.ai_usage import AIUsage
+from app.models.wealth import Account, Transfer, Goal, GoalContribution
+from app.models.learn import LessonDone
 
 __all__ = [
+    "LessonDone",
     "AIUsage",
     "User",
     "Category",
@@ -16,4 +19,8 @@ __all__ = [
     "Receipt",
     "AIInsightCache",
     "RecurringSeries",
+    "Account",
+    "Transfer",
+    "Goal",
+    "GoalContribution",
 ]

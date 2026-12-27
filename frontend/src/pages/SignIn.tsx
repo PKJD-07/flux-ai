@@ -81,7 +81,7 @@ export function SignIn() {
   }, [send]);
 
   if (status === 'signedIn') {
-    return <Navigate to={location.state?.from ?? '/'} replace />;
+    return <Navigate to={location.state?.from ?? '/overview'} replace />;
   }
 
   return (

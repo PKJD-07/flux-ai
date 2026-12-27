@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { NavLink, Outlet, useLocation } from 'react-router-dom';
 import { Menu, X } from 'lucide-react';
+import { isDemo } from '../../demo/demoMode';
 import { authApi, transactionApi } from '../../services/api';
 import { useAppStore } from '../../store/useAppStore';
 import { useAuthStore } from '../../store/useAuthStore';
@@ -9,7 +10,7 @@ const NAV_GROUPS = [
   {
     label: 'Finances',
     items: [
-      { to: '/', name: 'Overview', number: '01' },
+      { to: '/overview', name: 'Overview', number: '01' },
       { to: '/income', name: 'Income', number: '02' },
       { to: '/expenses', name: 'Expenses', number: '03' },
       { to: '/cash-flow', name: 'Cash Flow', number: '04' },
@@ -40,7 +41,6 @@ function NavItem({ to, name, number, onClick }: { to: string; name: string; numb
   return (
     <NavLink
       to={to}
-      end={to === '/'}
       onClick={onClick}
       className={({ isActive }) =>
         `flex items-center gap-3 border-l-2 px-5 py-2 transition-colors focus-visible:-outline-offset-2 ${
@@ -137,7 +137,7 @@ export function AppShell() {
       {/* Below lg this slides over the page. "invisible" keeps the closed menu out of the tab order. */}
       <aside
         id="app-sidebar"
-        className={`fixed inset-y-0 left-0 z-50 flex w-[220px] shrink-0 flex-col overflow-y-auto overscroll-contain border-r border-line bg-surface duration-200 lg:visible lg:sticky lg:top-0 lg:h-dvh lg:translate-x-0 ${
+        className={`fixed inset-y-0 left-0 z-50 flex w-[220px] shrink-0 flex-col overflow-y-auto overscroll-contain scrollbar-thin border-r border-line bg-surface duration-200 lg:visible lg:sticky lg:top-0 lg:h-dvh lg:translate-x-0 ${
           menuOpen ? 'visible translate-x-0 transition-transform' : 'invisible -translate-x-full transition-[transform,visibility]'
         }`}
       >
@@ -175,7 +175,7 @@ export function AppShell() {
           <div className="px-5">
             <ThemeButton className={`${themeButtonClass} w-full text-left`} />
           </div>
-          {user && (
+          {user && !isDemo && (
             <div className="px-5 pt-3">
               <p className="truncate text-sm text-ink">{user.name}</p>
               <button
@@ -206,6 +206,15 @@ export function AppShell() {
           <span className="font-display text-base font-bold tracking-tight text-ink">Flux AI</span>
           <ThemeButton className={`${themeButtonClass} !px-2`} />
         </header>
+
+        {isDemo && (
+          <p className="flex flex-wrap items-center justify-center gap-x-4 gap-y-1 border-b border-line bg-accent-soft px-4 py-2 text-center text-sm text-ink">
+            <span>Demo · Sample data · Read-only</span>
+            {/* Plain links, so leaving the demo loads the page afresh */}
+            <a href="/signin" className="font-semibold text-accent underline">Sign in with Google</a>
+            <a href="/" className="text-ink-2 underline">Leave the demo</a>
+          </p>
+        )}
 
         <main className="mx-auto max-w-[1140px] p-4 sm:p-6 lg:p-10">
           <Outlet />
