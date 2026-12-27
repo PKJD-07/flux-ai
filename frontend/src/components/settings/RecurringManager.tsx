@@ -5,7 +5,7 @@ import { Button } from '../ui/Button';
 import { TransactionForm, type TransactionPayload } from '../transactions/TransactionForm';
 import { transactionApi, categoryApi } from '../../services/api';
 import type { Transaction, RecurringSeries, Category } from '../../types';
-import { formatDate, formatINR } from '../../utils/format';
+import { formatDate, formatINRExact } from '../../utils/format';
 
 export function RecurringManager() {
   const [series, setSeries] = useState<RecurringSeries[]>([]);
@@ -198,7 +198,7 @@ export function RecurringManager() {
         >
           <button
             onClick={() => toggleExpand(s.id)}
-            className="w-full p-4 flex items-center gap-3 text-left hover:bg-surface-hi transition-colors"
+            className="w-full p-4 flex flex-wrap items-center gap-3 text-left hover:bg-surface-hi transition-colors"
           >
             <div
               className={`w-10 h-10 rounded-lg flex items-center justify-center ${getTypeBg(s.type)} flex-shrink-0`}
@@ -214,7 +214,8 @@ export function RecurringManager() {
                 </svg>
               )}
             </div>
-            <div className="flex-1 min-w-0">
+            {/* On a narrow screen a long amount drops to its own line instead of squeezing the name */}
+            <div className="flex-1 basis-40 min-w-0">
               <div className="flex items-center gap-2">
                 <h4 className="font-medium text-ink truncate">
                   {s.description}
@@ -228,10 +229,10 @@ export function RecurringManager() {
                 <span>• {s.upcoming.length} upcoming</span>
               </div>
             </div>
-            <div className="flex items-center gap-2">
+            <div className="ml-auto flex items-center gap-2">
               <span className={`font-semibold ${getTypeColor(s.type)}`}>
                 {s.type === 'income' ? '+' : '-'}
-                {formatINR(parseFloat(s.amount))}
+                {formatINRExact(s.amount)}
               </span>
               <ChevronDown
                 className={`w-5 h-5 text-muted transition-transform ${expandedSeries === s.id ? 'rotate-180' : ''}`}
@@ -256,7 +257,7 @@ export function RecurringManager() {
                     <p className="text-muted">Amount</p>
                     <p className={`font-medium ${getTypeColor(s.type)}`}>
                       {s.type === 'income' ? '+' : '-'}
-                      {formatINR(parseFloat(s.amount))}
+                      {formatINRExact(s.amount)}
                     </p>
                   </div>
                   <div>
@@ -334,7 +335,7 @@ export function RecurringManager() {
                             </span>
                             <span className={`font-medium ${getTypeColor(instance.type)}`}>
                               {instance.type === 'income' ? '+' : '-'}
-                              {formatINR(parseFloat(instance.amount))}
+                              {formatINRExact(instance.amount)}
                             </span>
                           </div>
                           {instance.is_recurring && (

@@ -2,6 +2,7 @@ import { useCallback, useMemo, useState } from 'react';
 import { EditableTransactions } from '../components/transactions/EditableTransactions';
 import { FirstTransaction } from '../components/transactions/FirstTransaction';
 import { AiInsight } from '../components/ui/AiInsight';
+import { BigAmount } from '../components/ui/BigAmount';
 import { EmptyState } from '../components/ui/EmptyState';
 import { ErrorState } from '../components/ui/ErrorState';
 import { MonthBars } from '../components/ui/MonthBars';
@@ -30,7 +31,7 @@ const changeColor = (c: ExpenseCategory) =>
 
 const pillClass = (active: boolean) =>
   `rounded-full border px-4 py-1.5 font-mono text-[11px] uppercase tracking-[0.12em] transition-colors ${
-    active ? 'border-accent bg-accent text-on-accent' : 'border-line bg-surface text-ink-2 hover:bg-surface-hi'
+    active ? 'border-accent-fill bg-accent-fill text-on-accent' : 'border-line bg-surface text-ink-2 hover:bg-surface-hi'
   }`;
 
 function ExpensesContent({ month, year }: { month: number; year: number }) {
@@ -78,7 +79,7 @@ function ExpensesContent({ month, year }: { month: number; year: number }) {
   return (
     <div className="space-y-5">
       <div>
-        <p className="break-words font-display text-[clamp(28px,6vw,48px)] font-bold tracking-tight text-expense">{formatINR(data.total)}</p>
+        <BigAmount size="clamp(28px,6vw,48px)" className="font-display font-bold text-expense">{formatINR(data.total)}</BigAmount>
         <p className={captionClass}>Total expenses · {period}</p>
       </div>
 
@@ -106,6 +107,7 @@ function ExpensesContent({ month, year }: { month: number; year: number }) {
       {hasHistory && (
         <Panel title="Monthly trend" note="12 months">
           <MonthBars
+            since={data.first_date}
             months={data.history.map((m) => ({ ...m, bars: [{ label: 'Expenses', value: m.total, tone: 'expense' as const }] }))}
           />
         </Panel>

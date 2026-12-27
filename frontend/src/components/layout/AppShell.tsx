@@ -10,54 +10,45 @@ const NAV_GROUPS = [
   {
     label: 'Finances',
     items: [
-      { to: '/overview', name: 'Overview', number: '01' },
-      { to: '/income', name: 'Income', number: '02' },
-      { to: '/expenses', name: 'Expenses', number: '03' },
-      { to: '/cash-flow', name: 'Cash Flow', number: '04' },
-      { to: '/savings', name: 'Savings', number: '05' },
+      { to: '/overview', name: 'Overview' },
+      { to: '/income', name: 'Income' },
+      { to: '/expenses', name: 'Expenses' },
+      { to: '/cash-flow', name: 'Cash flow' },
+      { to: '/savings', name: 'Savings' },
     ],
   },
   {
     label: 'Planning',
     items: [
-      { to: '/budgets', name: 'Budgets', number: '06' },
-      { to: '/goals', name: 'Goals', number: '07' },
-      { to: '/ask-flux', name: 'Ask Flux', number: '08' },
-      { to: '/learn', name: 'Learn', number: '09' },
+      { to: '/budgets', name: 'Budgets' },
+      { to: '/goals', name: 'Goals' },
+      { to: '/ask-flux', name: 'Ask Flux' },
+      { to: '/learn', name: 'Learn' },
     ],
   },
   {
     label: 'Tools',
     items: [
-      { to: '/transactions', name: 'Transactions', number: '10' },
-      { to: '/accounts', name: 'Accounts', number: '11' },
+      { to: '/transactions', name: 'Transactions' },
+      { to: '/accounts', name: 'Accounts' },
     ],
   },
 ];
 
-const SETTINGS = { to: '/settings', name: 'Settings', number: '12' };
+const SETTINGS = { to: '/settings', name: 'Settings' };
 
-function NavItem({ to, name, number, onClick }: { to: string; name: string; number: string; onClick: () => void }) {
+function NavItem({ to, name, onClick }: { to: string; name: string; onClick: () => void }) {
   return (
     <NavLink
       to={to}
       onClick={onClick}
       className={({ isActive }) =>
-        `flex items-center gap-3 border-l-2 px-5 py-2 transition-colors focus-visible:-outline-offset-2 ${
-          isActive
-            ? 'border-accent bg-surface-el font-medium text-ink'
-            : 'border-transparent text-ink-2 hover:bg-surface-hi hover:text-ink'
+        `mx-3 block rounded-xl px-3 py-2 transition-colors focus-visible:-outline-offset-2 ${
+          isActive ? 'bg-accent-soft font-semibold text-accent' : 'text-ink-2 hover:bg-surface-hi hover:text-ink'
         }`
       }
     >
-      {({ isActive }) => (
-        <>
-          <span className={`font-mono text-[11px] ${isActive ? 'text-accent' : 'text-muted'}`} aria-hidden="true">
-            {number}
-          </span>
-          {name}
-        </>
-      )}
+      {name}
     </NavLink>
   );
 }
@@ -68,7 +59,7 @@ function ThemeButton({ className }: { className: string }) {
 
   return (
     <button type="button" onClick={toggleTheme} className={className} aria-label={`Switch to ${next} mode`}>
-      {next} mode
+      {next === 'dark' ? 'Dark' : 'Light'} mode
     </button>
   );
 }
@@ -85,7 +76,7 @@ async function signOut() {
 }
 
 const themeButtonClass =
-  'rounded border border-line-em bg-surface-el px-3 py-2 font-mono text-[11px] uppercase tracking-widest text-ink-2 transition-colors hover:bg-surface-hi hover:text-ink';
+  'rounded-full bg-surface-el px-3.5 py-2 text-[13px] text-ink-2 transition-colors hover:bg-surface-hi hover:text-ink';
 
 export function AppShell() {
   const user = useAuthStore((s) => s.user);
@@ -132,19 +123,19 @@ export function AppShell() {
 
   return (
     <div className="flex min-h-dvh">
-      {menuOpen && <div className="fixed inset-0 z-40 bg-black/60 backdrop-blur-sm lg:hidden" onClick={closeMenu} />}
+      {menuOpen && <div className="fixed inset-0 z-40 bg-black/50 lg:hidden" onClick={closeMenu} />}
 
       {/* Below lg this slides over the page. "invisible" keeps the closed menu out of the tab order. */}
       <aside
         id="app-sidebar"
-        className={`fixed inset-y-0 left-0 z-50 flex w-[220px] shrink-0 flex-col overflow-y-auto overscroll-contain scrollbar-thin border-r border-line bg-surface duration-200 lg:visible lg:sticky lg:top-0 lg:h-dvh lg:translate-x-0 ${
+        className={`fixed inset-y-0 left-0 z-50 flex w-[220px] shrink-0 flex-col overflow-y-auto overscroll-contain scrollbar-thin glass border-r border-line duration-200 lg:visible lg:sticky lg:top-0 lg:h-dvh lg:translate-x-0 ${
           menuOpen ? 'visible translate-x-0 transition-transform' : 'invisible -translate-x-full transition-[transform,visibility]'
         }`}
       >
-        <div className="flex items-start justify-between border-b border-line px-5 pb-5 pt-7">
+        <div className="flex items-start justify-between px-6 pb-3 pt-7">
           <div>
-            <p className="font-display text-lg font-bold tracking-tight text-ink">Flux AI</p>
-            <p className="font-mono text-[11px] uppercase tracking-widest text-accent">Money, in ₹</p>
+            <p className="font-display text-xl font-semibold tracking-tight text-ink">Flux AI</p>
+            <p className="text-xs text-muted">Money, in ₹</p>
           </div>
           <button
             ref={closeButtonRef}
@@ -160,7 +151,7 @@ export function AppShell() {
         <nav className="flex flex-1 flex-col pt-2" aria-label="Main">
           {NAV_GROUPS.map((group) => (
             <div key={group.label} className="mb-1">
-              <p className="px-5 pb-1.5 pt-3 font-mono text-[11px] uppercase tracking-[0.18em] text-muted">{group.label}</p>
+              <p className="px-6 pb-1.5 pt-4 text-xs font-medium text-muted">{group.label}</p>
               {group.items.map((item) => (
                 <NavItem key={item.to} {...item} onClick={closeMenu} />
               ))}
@@ -181,7 +172,7 @@ export function AppShell() {
               <button
                 type="button"
                 onClick={signOut}
-                className="font-mono text-[11px] uppercase tracking-widest text-accent hover:underline"
+                className="text-[13px] text-accent hover:underline"
               >
                 Sign out
               </button>
@@ -191,7 +182,7 @@ export function AppShell() {
       </aside>
 
       <div ref={contentRef} className="min-w-0 flex-1">
-        <header className="sticky top-0 z-30 flex h-14 items-center justify-between border-b border-line bg-surface px-3 lg:hidden">
+        <header className="sticky top-0 z-30 glass flex h-14 items-center justify-between border-b border-line px-3 lg:hidden">
           <button
             ref={menuButtonRef}
             type="button"
@@ -203,7 +194,7 @@ export function AppShell() {
           >
             <Menu className="h-5 w-5" />
           </button>
-          <span className="font-display text-base font-bold tracking-tight text-ink">Flux AI</span>
+          <span className="font-display text-base font-semibold tracking-tight text-ink">Flux AI</span>
           <ThemeButton className={`${themeButtonClass} !px-2`} />
         </header>
 

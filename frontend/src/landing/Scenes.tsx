@@ -3,9 +3,11 @@ import { ReactNode, useEffect, useRef, useState } from 'react';
 
 export const mono = 'font-mono text-[11px] uppercase tracking-[0.14em]';
 const big = 'font-display font-bold tracking-tighter leading-none';
+// Amounts are spaced out, so the ₹ does not touch the first digit
+const bigAmount = 'font-display font-bold tabular-nums tracking-[0.01em] leading-none';
 
 export function SampleTag() {
-  return <span className={`inline-block rounded border border-line-strong px-2 py-0.5 text-ink-2 ${mono}`}>Sample data</span>;
+  return <span className="inline-block rounded-full bg-surface-el px-3 py-1 text-xs text-ink-2">Sample data</span>;
 }
 
 // A scene animates in the first time it is seen
@@ -56,16 +58,16 @@ export function CashFlowScene() {
       <div className="grid gap-1 md:grid-cols-[2fr_1fr]">
         <div className="from-left bg-income-soft p-7 sm:p-10">
           <p className={`text-income ${mono}`}>Income · Dec 2026</p>
-          <p className={`mt-4 text-[clamp(48px,8vw,104px)] text-income ${big}`}>₹45,000</p>
+          <p className={`mt-4 text-[clamp(48px,8vw,104px)] text-income ${bigAmount}`}>₹45,000</p>
         </div>
         <div className="from-right bg-expense-soft p-7 sm:p-10">
           <p className={`text-expense ${mono}`}>Expenses</p>
-          <p className={`mt-4 text-[clamp(40px,5vw,68px)] text-expense ${big}`}>₹22,490</p>
+          <p className={`mt-4 text-[clamp(40px,5vw,68px)] text-expense ${bigAmount}`}>₹22,490</p>
         </div>
       </div>
       <p className="rise mt-8 flex flex-wrap items-baseline gap-x-5 gap-y-2 border-t border-line-em pt-8">
         <span className={`text-muted ${mono}`}>Left over</span>
-        <span className={`text-[clamp(40px,6vw,76px)] text-accent ${big}`}>+₹22,510</span>
+        <span className={`text-[clamp(40px,6vw,76px)] text-accent ${bigAmount}`}>+₹22,510</span>
         <span className="text-ink-2">50.0% of income</span>
       </p>
     </Scene>
@@ -134,15 +136,15 @@ export function BudgetScene() {
 const QUESTIONS = [
   {
     question: 'Am I over budget anywhere?',
-    answer: 'Budgets for December 2026:\n• Entertainment: ₹1,200.00 of ₹1,000.00 (120.0%, over the limit)\n• Food: ₹5,500.00 of ₹6,000.00 (91.6%)\n• Transport: ₹980.00 of ₹1,500.00 (65.3%)',
+    answer: 'Budgets for December 2026:\n• Entertainment: ₹1,200 of ₹1,000 (120.0%, over the limit)\n• Food: ₹5,500 of ₹6,000 (91.6%)\n• Transport: ₹980 of ₹1,500 (65.3%)',
   },
   {
     question: 'What are my top spending categories?',
-    answer: 'Your top spending in December 2026:\n• Housing: ₹12,000.00\n• Food: ₹5,500.00\n• Bills: ₹1,510.00\n• Shopping: ₹1,300.00\n• Entertainment: ₹1,200.00',
+    answer: 'Your top spending in December 2026:\n• Housing: ₹12,000\n• Food: ₹5,500\n• Bills: ₹1,510\n• Shopping: ₹1,300\n• Entertainment: ₹1,200',
   },
   {
     question: 'Are my goals on track?',
-    answer: 'Your goals:\n• New laptop: ₹16,000.00 of ₹60,000.00, behind\n• Emergency fund: ₹30,000.00 of ₹1,00,000.00, on track',
+    answer: 'Your goals:\n• New laptop: ₹16,000 of ₹60,000, behind\n• Emergency fund: ₹30,000 of ₹1,00,000, on track',
   },
 ];
 

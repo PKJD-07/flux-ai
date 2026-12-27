@@ -90,27 +90,27 @@ export function Modal({
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
-            className="fixed inset-0 bg-black/60 backdrop-blur-sm"
+            className="fixed inset-0 bg-black/50"
             onClick={onClose}
           />
           <div className="flex min-h-full items-center justify-center p-4">
             <motion.div
               ref={modalRef}
-              initial={{ opacity: 0, scale: 0.95, y: 20 }}
-              animate={{ opacity: 1, scale: 1, y: 0 }}
-              exit={{ opacity: 0, scale: 0.95, y: 20 }}
-              transition={{ duration: 0.2 }}
+              initial={{ opacity: 0, scale: 0.98 }}
+              animate={{ opacity: 1, scale: 1 }}
+              exit={{ opacity: 0, scale: 0.98 }}
+              transition={{ duration: 0.18, ease: 'easeOut' }}
               role="dialog"
               aria-modal="true"
               aria-labelledby={title ? titleId : undefined}
-              className={`relative w-full bg-surface border border-line-em rounded-2xl shadow-xl ${sizeClasses[size]} ${className}`}
+              className={`relative w-full glass border border-line rounded-3xl shadow-xl ${sizeClasses[size]} ${className}`}
               onClick={(e) => e.stopPropagation()}
               tabIndex={-1}
             >
               {(title || showCloseButton) && (
                 <div className="flex items-center justify-between p-4 border-b border-line">
                   {title && (
-                    <h2 id={titleId} className="text-lg font-bold tracking-tight text-ink">{title}</h2>
+                    <h2 id={titleId} className="text-lg font-semibold text-ink">{title}</h2>
                   )}
                   {showCloseButton && (
                     <button

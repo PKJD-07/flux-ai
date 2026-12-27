@@ -20,7 +20,8 @@ function StatCard({ label, value, note }: { label: string; value: string; note: 
   return (
     <div className="rounded-lg border border-line bg-surface-el p-3.5">
       <p className={captionClass}>{label}</p>
-      <p className="mt-1 break-words font-display text-xl font-bold tracking-tight text-ink">{value}</p>
+      {/* A value can be an amount or a category name, so it wraps and is not shrunk to fit */}
+      <p className="mt-1 break-words font-display text-xl font-bold tabular-nums tracking-[0.01em] text-ink">{value}</p>
       <p className="mt-0.5 font-mono text-[11px] text-ink-2">{note}</p>
     </div>
   );

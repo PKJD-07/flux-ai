@@ -7,7 +7,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models.category import Category
 from app.models.transaction import Transaction
-from app.services.aggregation import ZERO, get_monthly_totals, has_transactions
+from app.services.aggregation import ZERO, first_transaction_date, get_monthly_totals
 from app.services.recurring import add_months, not_upcoming
 
 HISTORY_MONTHS = 12
@@ -66,8 +66,10 @@ async def income_page(db: AsyncSession, user_id: str, month: int, year: int) -> 
     sources.sort(key=lambda s: (-s["total"], s["category_name"], not s["recurring"]))
 
     history = await get_monthly_totals(db, user_id, month, year, HISTORY_MONTHS)
+    first_date = await first_transaction_date(db, user_id)
     return {
-        "has_transactions": await has_transactions(db, user_id),
+        "has_transactions": first_date is not None,
+        "first_date": first_date,
         "total": total,
         "recurring_total": recurring_total,
         "variable_total": total - recurring_total,
@@ -109,8 +111,10 @@ async def expenses_page(db: AsyncSession, user_id: str, month: int, year: int) -
     categories.sort(key=lambda c: (-c["total"], -c["previous"], c["category_name"]))
 
     history = await get_monthly_totals(db, user_id, month, year, HISTORY_MONTHS)
+    first_date = await first_transaction_date(db, user_id)
     return {
-        "has_transactions": await has_transactions(db, user_id),
+        "has_transactions": first_date is not None,
+        "first_date": first_date,
         "total": total,
         "categories": categories,
         "history": [{"year": m["year"], "month": m["month"], "total": m["expenses"]} for m in history],
@@ -123,8 +127,10 @@ async def cash_flow_page(db: AsyncSession, user_id: str, month: int, year: int) 
         m["savings_rate"] = m["net"] / m["income"] if m["income"] > 0 else None
     # Over the months that have anything in them, so empty ones do not drag the figures to zero
     nets = [m["net"] for m in months if m["income"] or m["expenses"]]
+    first_date = await first_transaction_date(db, user_id)
     return {
-        "has_transactions": await has_transactions(db, user_id),
+        "has_transactions": first_date is not None,
+        "first_date": first_date,
         "net_range": {
             "min": min(nets),
             "average": (sum(nets, ZERO) / len(nets)).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP),

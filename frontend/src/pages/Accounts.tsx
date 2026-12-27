@@ -1,5 +1,6 @@
 import { FormEvent, useCallback, useState } from 'react';
 import { Badge } from '../components/ui/Badge';
+import { BigAmount } from '../components/ui/BigAmount';
 import { Button } from '../components/ui/Button';
 import { ConfirmButton } from '../components/ui/ConfirmButton';
 import { EmptyState } from '../components/ui/EmptyState';
@@ -13,7 +14,7 @@ import { Select } from '../components/ui/Select';
 import { useLoad } from '../hooks/useLoad';
 import { useSave } from '../hooks/useSave';
 import { bankApi } from '../services/api';
-import { formatDate, formatINR, todayIST } from '../utils/format';
+import { formatDate, formatINR, formatINRExact, todayIST } from '../utils/format';
 import type { Account, AccountType } from '../types';
 
 const TYPES: { value: AccountType; label: string; tone: 'income' | 'savings' | 'neutral' | 'warning' | 'critical' }[] = [
@@ -32,7 +33,7 @@ function AccountForm({ account, onClose, onSaved }: { account: Account | null; o
   const [type, setType] = useState<AccountType>(account?.type ?? 'savings');
   // A card's balance is typed as what is owed, and stored as a negative number
   const [amount, setAmount] = useState(
-    account ? String(Number(account.opening_balance) * (account.type === 'credit' ? -1 : 1)) : '',
+    account ? (Number(account.opening_balance) * (account.type === 'credit' ? -1 : 1)).toFixed(2) : '',
   );
   const [date, setDate] = useState(account?.opening_date ?? todayIST());
   const [last4, setLast4] = useState(account?.last4 ?? '');
@@ -71,7 +72,7 @@ function AccountForm({ account, onClose, onSaved }: { account: Account | null; o
           onChange={(e) => {
             const next = e.target.value as AccountType;
             // "Owed" and "balance" have opposite signs, so the stored figure stays what it was
-            if ((next === 'credit') !== (type === 'credit') && Number(amount)) setAmount(String(-Number(amount)));
+            if ((next === 'credit') !== (type === 'credit') && Number(amount)) setAmount((-Number(amount)).toFixed(2));
             setType(next);
           }}
         >
@@ -214,11 +215,15 @@ export function Accounts() {
           <div className="grid gap-3 sm:grid-cols-2">
             <div className="rounded-xl border border-line bg-surface p-5">
               <p className={captionClass}>Total assets</p>
-              <p className="mt-1.5 break-words font-mono text-2xl font-semibold text-income">{formatINR(data.assets)}</p>
+              <p className="mt-1.5">
+                <BigAmount size="1.5rem" className="font-mono font-semibold text-income">{formatINR(data.assets)}</BigAmount>
+              </p>
             </div>
             <div className="rounded-xl border border-line bg-surface p-5">
               <p className={captionClass}>Total owed</p>
-              <p className="mt-1.5 break-words font-mono text-2xl font-semibold text-critical">{formatINR(data.liabilities)}</p>
+              <p className="mt-1.5">
+                <BigAmount size="1.5rem" className="font-mono font-semibold text-critical">{formatINR(data.liabilities)}</BigAmount>
+              </p>
             </div>
           </div>
 
@@ -238,8 +243,10 @@ export function Accounts() {
                     />
                   </span>
                 </div>
-                <p className={`mt-2 break-words font-mono text-2xl font-semibold ${Number(a.balance) < 0 ? 'text-critical' : 'text-ink'}`}>
-                  {formatINR(a.balance)}
+                <p className="mt-2">
+                  <BigAmount size="1.5rem" className={`font-mono font-semibold ${Number(a.balance) < 0 ? 'text-critical' : 'text-ink'}`}>
+                    {formatINR(a.balance)}
+                  </BigAmount>
                 </p>
                 <p className={`mt-1 ${captionClass}`}>
                   {[a.bank, a.last4 && `•••• ${a.last4}`, `Opened here ${formatDate(a.opening_date)}`].filter(Boolean).join(' · ')}
@@ -264,10 +271,10 @@ export function Accounts() {
                       </span>
                       <span className={captionClass}>{formatDate(t.date)}</span>
                     </span>
-                    <span className="font-mono text-sm text-ink">{formatINR(t.amount)}</span>
+                    <span className="font-mono text-sm text-ink">{formatINRExact(t.amount)}</span>
                     <ConfirmButton
                       label="Delete"
-                      name={`transfer of ${formatINR(t.amount)}`}
+                      name={`transfer of ${formatINRExact(t.amount)}`}
                       disabled={action.saving}
                       onConfirm={() => action.run(() => bankApi.deleteTransfer(t.id), changed)}
                     />

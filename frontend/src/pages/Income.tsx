@@ -3,12 +3,13 @@ import { EditableTransactions } from '../components/transactions/EditableTransac
 import { FirstTransaction } from '../components/transactions/FirstTransaction';
 import { AiInsight } from '../components/ui/AiInsight';
 import { Badge } from '../components/ui/Badge';
+import { BigAmount } from '../components/ui/BigAmount';
 import { EmptyState } from '../components/ui/EmptyState';
 import { ErrorState } from '../components/ui/ErrorState';
 import { MonthBars } from '../components/ui/MonthBars';
 import { MonthPicker } from '../components/ui/MonthPicker';
 import { PageHeader } from '../components/ui/PageHeader';
-import { captionClass, PageSkeleton, Panel } from '../components/ui/Panel';
+import { PageSkeleton, Panel } from '../components/ui/Panel';
 import { ProgressBar } from '../components/ui/ProgressBar';
 import { useCategoryNames } from '../hooks/useCategoryNames';
 import { useLoad } from '../hooks/useLoad';
@@ -61,15 +62,16 @@ function IncomeContent({ month, year }: { month: number; year: number }) {
   const empty = data.sources.length === 0;
 
   return (
-    <div className="space-y-5">
-      <div>
-        <p className="break-words font-display text-[clamp(28px,6vw,48px)] font-bold tracking-tight text-income">{formatINR(data.total)}</p>
-        <p className={captionClass}>Total income · {period}</p>
+    <div className="space-y-8">
+      {/* The one thing this page is about */}
+      <div className="pb-6 pt-2 sm:pb-10">
+        <BigAmount size="clamp(48px,9vw,96px)" className="font-semibold text-income">{formatINR(data.total)}</BigAmount>
+        <p className="mt-2 text-base text-ink-2">Total income · {period}</p>
       </div>
 
       {empty && <EmptyState title={`No income in ${period}`} message="Pick another month, or add income from Transactions." />}
 
-      <div className="grid gap-5 xl:grid-cols-2">
+      <div className="grid gap-8 xl:grid-cols-2">
         {!empty && (
           <Panel
             title="Source breakdown"
@@ -80,21 +82,21 @@ function IncomeContent({ month, year }: { month: number; year: number }) {
                 <li key={sourceKey(s)}>
                   <button
                     type="button"
-                    className={`w-full rounded-lg border p-2 text-left transition-colors hover:bg-surface-hi ${
-                      selected === sourceKey(s) ? 'border-line-strong bg-surface-el' : 'border-transparent'
+                    className={`w-full rounded-2xl p-3 text-left transition-colors ${
+                      selected === sourceKey(s) ? 'bg-accent-soft' : 'hover:bg-surface-hi'
                     }`}
                     aria-pressed={selected === sourceKey(s)}
                     onClick={() => setSelected(selected === sourceKey(s) ? null : sourceKey(s))}
                   >
                     <span className="mb-1 flex items-center justify-between gap-3">
                       <span className="min-w-0 truncate text-sm text-ink">{s.category_name}</span>
-                      <span className="font-mono text-xs text-ink-2">{s.percent}%</span>
+                      <span className="text-xs tabular-nums text-ink-2">{s.percent}%</span>
                     </span>
                     <span className="mb-2 flex flex-wrap items-center gap-2">
-                      <span className="font-mono text-lg font-semibold text-income">{formatINR(s.total)}</span>
-                      <Badge tone={s.recurring ? 'income' : 'warning'}>{s.recurring ? 'Recurring' : 'Variable'}</Badge>
+                      <span className="text-xl font-semibold tabular-nums text-income">{formatINR(s.total)}</span>
+                      <Badge tone="warning">{s.recurring ? 'Recurring' : 'Variable'}</Badge>
                     </span>
-                    <ProgressBar value={Number(s.percent)} tone="accent" label={`${s.category_name} share of income`} />
+                    <ProgressBar value={Number(s.percent)} tone="income" label={`${s.category_name} share of income`} />
                   </button>
                 </li>
               ))}
@@ -104,6 +106,7 @@ function IncomeContent({ month, year }: { month: number; year: number }) {
         {hasHistory && (
           <Panel title="Monthly trend" note="12 months">
             <MonthBars
+              since={data.first_date}
               months={data.history.map((m) => ({ ...m, bars: [{ label: 'Income', value: m.total, tone: 'income' as const }] }))}
             />
           </Panel>

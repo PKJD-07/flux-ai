@@ -18,7 +18,7 @@ const toneClasses = {
 
 export function Badge({ children, tone = 'neutral' }: BadgeProps) {
   return (
-    <span className={`inline-block rounded border border-current px-2 py-0.5 font-mono text-[11px] uppercase tracking-wider ${toneClasses[tone]}`}>
+    <span className={`inline-block rounded-full bg-surface-el px-2.5 py-0.5 text-xs font-medium ${toneClasses[tone]}`}>
       {children}
     </span>
   );

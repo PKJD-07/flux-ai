@@ -2,6 +2,7 @@ import { FormEvent, useCallback, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { LessonLink } from '../components/learn/LessonLink';
 import { FirstTransaction } from '../components/transactions/FirstTransaction';
+import { BigAmount } from '../components/ui/BigAmount';
 import { Button } from '../components/ui/Button';
 import { ErrorState } from '../components/ui/ErrorState';
 import { Field } from '../components/ui/Field';
@@ -38,10 +39,10 @@ function RateRing({ rate }: { rate: string | null }) {
 function GoalEditor({ goal, onClose, onSaved }: { goal: Goal; onClose: () => void; onSaved: () => void }) {
   const [draft, setDraft] = useState({
     name: goal.name,
-    saved: String(Number(goal.saved)),
-    target_amount: String(Number(goal.target_amount)),
+    saved: Number(goal.saved).toFixed(2),
+    target_amount: Number(goal.target_amount).toFixed(2),
     target_date: goal.target_date,
-    monthly_contribution: String(Number(goal.monthly_contribution)),
+    monthly_contribution: Number(goal.monthly_contribution).toFixed(2),
   });
   const [problem, setProblem] = useState<string | null>(null);
   const { saving, error, run } = useSave();
@@ -171,11 +172,12 @@ function SavingsContent({ month, year }: { month: number; year: number }) {
     <div className="space-y-5">
       <div className="flex flex-wrap items-center gap-6 rounded-xl border border-line bg-surface p-6">
         <RateRing rate={latest.savings_rate} />
-        <div className="min-w-0">
+        {/* Takes the rest of the row, or a row of its own when that is too narrow for the figure */}
+        <div className="min-w-0 flex-1 basis-56">
           <p className={captionClass}>Saved in {period}</p>
-          <p className={`break-words font-display text-[clamp(28px,6vw,48px)] font-bold tracking-tight ${Number(latest.net) < 0 ? 'text-expense' : 'text-savings'}`}>
+          <BigAmount size="clamp(28px,6vw,48px)" className={`font-display font-bold ${Number(latest.net) < 0 ? 'text-expense' : 'text-savings'}`}>
             {formatINR(latest.net)}
-          </p>
+          </BigAmount>
           <p className={captionClass}>
             {latest.savings_rate === null
               ? 'No income recorded, so there is no savings rate'
@@ -188,6 +190,7 @@ function SavingsContent({ month, year }: { month: number; year: number }) {
       {data.net_range && (
         <Panel title="Savings trend" note="12 months">
           <MonthBars
+            since={data.first_date}
             months={data.months.map((m) => ({
               year: m.year,
               month: m.month,

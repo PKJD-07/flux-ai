@@ -16,7 +16,7 @@ export function Pagination({ page, pageSize, total, onChange }: PaginationProps)
       <Button variant="surface" size="sm" onClick={() => onChange(page - 1)} disabled={page <= 1}>
         Previous
       </Button>
-      <span className="font-mono text-[11px] uppercase tracking-wider text-muted">
+      <span className="text-xs tabular-nums text-muted">
         Page {page} of {pages}
       </span>
       <Button variant="surface" size="sm" onClick={() => onChange(page + 1)} disabled={page >= pages}>

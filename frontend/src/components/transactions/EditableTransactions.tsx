@@ -7,7 +7,7 @@ import { Pagination } from '../ui/Pagination';
 import { Skeleton } from '../ui/Skeleton';
 import { useLoad } from '../../hooks/useLoad';
 import { transactionApi } from '../../services/api';
-import { formatDate, formatINR } from '../../utils/format';
+import { formatDate, formatINRExact } from '../../utils/format';
 import type { Transaction, TransactionFilters } from '../../types';
 
 interface Props {
@@ -69,7 +69,7 @@ export function EditableTransactions({ filters, pageSize, paged = false, categor
         {data.rows.map((tx) => (
           <li key={tx.id}>
             {editingId === tx.id ? (
-              <div className="rounded-lg bg-surface-el p-3">
+              <div className="rounded-2xl bg-surface-el p-4">
                 <TransactionForm
                   inline
                   isOpen
@@ -84,11 +84,11 @@ export function EditableTransactions({ filters, pageSize, paged = false, categor
               <button
                 ref={rowRef(tx.id)}
                 type="button"
-                className="flex w-full items-center justify-between gap-4 rounded px-2 py-3 text-left transition-colors hover:bg-surface-hi disabled:cursor-default disabled:hover:bg-transparent"
+                className="flex w-full items-center justify-between gap-4 rounded-xl px-2 py-3.5 text-left transition-colors hover:bg-surface-hi disabled:cursor-default disabled:hover:bg-transparent"
                 // One at a time, so typed changes are never thrown away
                 disabled={editingId !== null}
                 onClick={() => setEditingId(tx.id)}
-                aria-label={`Edit ${tx.description || 'transaction'}, ${formatINR(tx.amount)}, ${formatDate(tx.date)}`}
+                aria-label={`Edit ${tx.description || 'transaction'}, ${formatINRExact(tx.amount)}, ${formatDate(tx.date)}`}
               >
                 <span className="min-w-0">
                   <span className="block break-words text-sm text-ink">{tx.description || categoryNames[tx.category_id]}</span>
@@ -96,9 +96,9 @@ export function EditableTransactions({ filters, pageSize, paged = false, categor
                     {[formatDate(tx.date), categoryNames[tx.category_id], tx.payment_method].filter(Boolean).join(' · ')}
                   </span>
                 </span>
-                <span className={`whitespace-nowrap font-mono text-sm font-semibold ${tx.type === 'income' ? 'text-income' : 'text-expense'}`}>
+                <span className={`whitespace-nowrap text-[15px] font-semibold tabular-nums ${tx.type === 'income' ? 'text-income' : 'text-expense'}`}>
                   {tx.type === 'income' ? '+' : '-'}
-                  {formatINR(tx.amount)}
+                  {formatINRExact(tx.amount)}
                 </span>
               </button>
             )}

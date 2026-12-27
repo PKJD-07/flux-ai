@@ -106,7 +106,7 @@ export function TransactionForm({
   useEffect(() => {
     if (initialData) {
       setFormData({
-        amount: initialData.amount,
+        amount: Number(initialData.amount).toFixed(2),
         type: initialData.type,
         category_id: initialData.category_id,
         account_id: initialData.account_id || '',

@@ -122,6 +122,15 @@ async def has_transactions(db: AsyncSession, user_id: str) -> bool:
     return found.first() is not None
 
 
+async def first_transaction_date(db: AsyncSession, user_id: str) -> date | None:
+    """Charts show "No data yet" for the months before this. Trashed and upcoming rows do not count."""
+    found = await db.execute(
+        select(func.min(Transaction.date))
+        .where(Transaction.user_id == user_id, Transaction.deleted_at.is_(None), not_upcoming())
+    )
+    return found.scalar()
+
+
 async def get_spending_by_category(
     db: AsyncSession, user_id: str, month: int, year: int
 ):

@@ -40,7 +40,7 @@ export function BudgetForm({
   useEffect(() => {
     setFormData({
       category_id: initialData?.category_id ?? '',
-      monthly_limit: initialData?.monthly_limit ?? '',
+      monthly_limit: initialData ? Number(initialData.monthly_limit).toFixed(2) : '',
     });
     setErrors({});
   }, [initialData, isOpen]);

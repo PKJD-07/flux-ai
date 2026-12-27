@@ -159,6 +159,7 @@ export interface IncomeSource {
 
 export interface IncomeData {
   has_transactions: boolean;
+  first_date: string | null; // the user's first transaction
   total: string;
   recurring_total: string;
   variable_total: string;
@@ -178,6 +179,7 @@ export interface ExpenseCategory {
 
 export interface ExpensesData {
   has_transactions: boolean;
+  first_date: string | null;
   total: string;
   categories: ExpenseCategory[];
   history: { year: number; month: number; total: string }[];
@@ -185,6 +187,7 @@ export interface ExpensesData {
 
 export interface CashFlowData {
   has_transactions: boolean;
+  first_date: string | null;
   months: { year: number; month: number; income: string; expenses: string; net: string; savings_rate: string | null }[];
   totals: { income: string; expenses: string; net: string };
   net_range: { min: string; average: string; max: string } | null;
@@ -252,6 +255,7 @@ export interface Contribution {
 
 export interface OverviewData {
   has_transactions: boolean;
+  first_date: string | null;
   income: string;
   expenses: string;
   savings: string;

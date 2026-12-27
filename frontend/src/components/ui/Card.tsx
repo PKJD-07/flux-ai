@@ -18,7 +18,7 @@ export function Card({ children, className = '', hover = false, padding = 'md' }
   const hoverClasses = hover ? 'transition-colors hover:border-line-em hover:bg-surface-hi' : '';
 
   return (
-    <div className={`rounded-xl border border-line bg-surface ${hoverClasses} ${paddingClasses[padding]} ${className}`}>
+    <div className={`rounded-3xl bg-surface ${hoverClasses} ${paddingClasses[padding]} ${className}`}>
       {children}
     </div>
   );

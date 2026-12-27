@@ -2,111 +2,92 @@
 @tailwind components;
 @tailwind utilities;
 
-/* Design tokens. Dark is the default. Every text colour is at least 4.5:1 on all four backgrounds. */
+/* Design tokens. Dark is the default. Every text colour is at least 4.5:1 on all four backgrounds.
+   Neutral greys, with orange as the only accent. Green and red mean money in and out. */
 :root {
   color-scheme: dark;
 
-  --flux-bg: #0D0C0A;
-  --flux-surface: #141210;
-  --flux-surface-el: #1C1917;
-  --flux-surface-hi: #232018;
+  --flux-bg: #0A0A0A;
+  --flux-surface: #161617;
+  --flux-surface-el: #1F1F21;
+  --flux-surface-hi: #29292C;
 
-  --flux-border: rgba(245, 236, 210, 0.055);
-  --flux-border-em: rgba(245, 236, 210, 0.11);
-  --flux-border-strong: rgba(245, 236, 210, 0.22);
+  --flux-border: rgba(255, 255, 255, 0.08);
+  --flux-border-em: rgba(255, 255, 255, 0.14);
+  --flux-border-strong: rgba(255, 255, 255, 0.28);
 
-  --flux-text: #ECE4CC;
-  --flux-text-secondary: #A89F92;
-  --flux-text-muted: #918A80;
-  --flux-text-dim: #2C2926; /* decoration only, never for text */
+  --flux-text: #F5F5F6;
+  --flux-text-secondary: #BCBCC1;
+  --flux-text-muted: #A0A0A6;
 
-  --flux-accent: #FF5E14;
-  --flux-accent-soft: rgba(255, 94, 20, 0.12);
-  --flux-accent-glow: rgba(255, 94, 20, 0.30);
-  --flux-on-accent: #0D0C0A; /* text on an accent button */
+  --flux-accent: #FF6A24; /* orange text: links and the selected item */
+  --flux-accent-fill: #FF5E14; /* orange button background */
+  --flux-accent-soft: rgba(255, 94, 20, 0.14);
+  --flux-on-accent: #0A0A0A; /* text on an accent button */
 
-  --flux-income: #1ED898;
-  --flux-income-soft: rgba(30, 216, 152, 0.09);
+  --flux-income: #34C977;
+  --flux-income-soft: rgba(52, 201, 119, 0.10);
 
-  --flux-expense: #EF5236;
-  --flux-expense-soft: rgba(239, 82, 54, 0.09);
+  --flux-expense: #FF6470;
+  --flux-expense-soft: rgba(255, 100, 112, 0.10);
 
-  --flux-savings: #28C4A4;
-  --flux-savings-soft: rgba(40, 196, 164, 0.09);
+  /* Not money moving, so no colour of their own */
+  --flux-savings: var(--flux-text);
+  --flux-savings-soft: var(--flux-surface-el);
+  --flux-warning: var(--flux-text-secondary);
+  --flux-warning-soft: var(--flux-surface-el);
+  --flux-ai: var(--flux-text-secondary);
+  --flux-ai-soft: var(--flux-surface-el);
 
-  --flux-warning: #E8A820;
-  --flux-warning-soft: rgba(232, 168, 32, 0.09);
-
-  --flux-critical: #E75666;
-  --flux-critical-soft: rgba(224, 36, 56, 0.10);
-  --flux-critical-fill: #E02438; /* danger button background */
-
-  --flux-ai: #F0C830;
-  --flux-ai-soft: rgba(240, 200, 48, 0.10);
-
-  --flux-3d-shadow: rgba(0, 0, 0, 0.68);
-  --flux-3d-highlight: rgba(245, 236, 210, 0.07);
-
-  --flux-glow: radial-gradient(ellipse 130% 70% at 65% 10%, rgba(255, 94, 20, 0.032), transparent 62%);
+  /* Overspending and errors */
+  --flux-critical: #FF6470;
+  --flux-critical-soft: rgba(255, 100, 112, 0.10);
+  --flux-critical-fill: #C8202F; /* danger button background */
 }
 
-/* Light theme: warm ivory, not an inversion of dark */
 :root.light {
   color-scheme: light;
 
-  --flux-bg: #F5EFE0;
-  --flux-surface: #FDFAF0;
-  --flux-surface-el: #EEE8D4;
-  --flux-surface-hi: #E3DCCA;
+  --flux-bg: #F5F5F6;
+  --flux-surface: #FFFFFF;
+  --flux-surface-el: #EFEFF1;
+  --flux-surface-hi: #E8E8EA;
 
-  --flux-border: rgba(42, 30, 8, 0.07);
-  --flux-border-em: rgba(42, 30, 8, 0.14);
-  --flux-border-strong: rgba(42, 30, 8, 0.26);
+  --flux-border: rgba(0, 0, 0, 0.08);
+  --flux-border-em: rgba(0, 0, 0, 0.14);
+  --flux-border-strong: rgba(0, 0, 0, 0.30);
 
-  --flux-text: #1A1610;
-  --flux-text-secondary: #5C5044;
-  --flux-text-muted: #675F54;
-  --flux-text-dim: #C8BFB0;
+  --flux-text: #171718;
+  --flux-text-secondary: #47474C;
+  --flux-text-muted: #5E5E64;
 
-  --flux-accent: #885406;
-  --flux-accent-soft: rgba(136, 84, 6, 0.10);
-  --flux-accent-glow: rgba(136, 84, 6, 0.22);
-  --flux-on-accent: #FFFFFF;
+  /* Darker than the button orange, so it is readable as text on white */
+  --flux-accent: #A33700;
+  --flux-accent-soft: rgba(255, 94, 20, 0.12);
 
-  --flux-income: #076D48;
-  --flux-income-soft: rgba(7, 109, 72, 0.10);
+  --flux-income: #086B39;
+  --flux-income-soft: rgba(8, 107, 57, 0.09);
 
-  --flux-expense: #AE3426;
-  --flux-expense-soft: rgba(174, 52, 38, 0.10);
+  --flux-expense: #B3152A;
+  --flux-expense-soft: rgba(179, 21, 42, 0.08);
 
-  --flux-savings: #076D5E;
-  --flux-savings-soft: rgba(7, 109, 94, 0.10);
-
-  --flux-warning: #845606;
-  --flux-warning-soft: rgba(132, 86, 6, 0.10);
-
-  --flux-critical: #B82030;
-  --flux-critical-soft: rgba(184, 32, 48, 0.10);
-  --flux-critical-fill: #B82030;
-
-  --flux-ai: #885507;
-  --flux-ai-soft: rgba(136, 85, 7, 0.08);
-
-  --flux-3d-shadow: rgba(30, 20, 4, 0.20);
-  --flux-3d-highlight: rgba(255, 252, 240, 0.80);
-
-  --flux-glow: radial-gradient(ellipse 130% 70% at 35% 8%, rgba(184, 114, 8, 0.038), transparent 62%);
+  --flux-critical: #B3152A;
+  --flux-critical-soft: rgba(179, 21, 42, 0.08);
+  --flux-critical-fill: #B3152A;
 }
 
 @layer base {
   body {
     @apply bg-bg font-sans text-sm text-ink antialiased;
-    background-image: var(--flux-glow);
-    background-attachment: fixed;
   }
 
   h1, h2, h3 {
     @apply font-display;
+  }
+
+  /* Used where figures line up in columns */
+  .font-mono {
+    font-variant-numeric: tabular-nums;
   }
 
   :focus-visible {
@@ -116,6 +97,27 @@
 }
 
 @layer utilities {
+  /* Blur for the top bar, sidebar and dialogs only. Solid where it is not supported or not wanted. */
+  .glass {
+    background-color: var(--flux-surface);
+  }
+
+  @supports ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) and (color: color-mix(in srgb, red 50%, blue)) {
+    .glass {
+      background-color: color-mix(in srgb, var(--flux-surface) 82%, transparent);
+      -webkit-backdrop-filter: blur(20px) saturate(160%);
+      backdrop-filter: blur(20px) saturate(160%);
+    }
+  }
+
+  @media (prefers-reduced-transparency: reduce) {
+    .glass {
+      background-color: var(--flux-surface);
+      -webkit-backdrop-filter: none;
+      backdrop-filter: none;
+    }
+  }
+
   /* The browser's default scrollbar is a thick light bar, which stands out on the dark theme */
   .scrollbar-thin {
     scrollbar-width: thin;

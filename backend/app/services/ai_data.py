@@ -28,10 +28,11 @@ BUDGET_WORDS = {"over": "over the limit", "warning": "close to the limit", "on_t
 
 
 def rupees(amount) -> str:
-    """Indian grouping, as the app shows it: 1234567 is 12,34,567.00"""
+    """Indian grouping, as the app shows it: 1234567 is 12,34,567 and 0.5 is 0.50"""
     sign = "-" if amount < 0 else ""
     whole, paise = f"{abs(amount):.2f}".split(".")
-    return f"{sign}\u20b9{group_indian(whole)}.{paise}"
+    paise = "" if paise == "00" else f".{paise}"  # whole rupees are shown without them
+    return f"{sign}\u20b9{group_indian(whole)}{paise}"
 
 
 def group_indian(digits: str) -> str:

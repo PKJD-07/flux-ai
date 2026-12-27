@@ -134,7 +134,7 @@ async def test_our_own_answer_keeps_to_the_month_asked_about(client, december):
     await food_history(client)
     reply = await ask(client, "How much did I save last month?")
     assert "November 2026" in reply["answer"] and "December" not in reply["answer"]
-    assert "₹3,900.00" in reply["answer"] and "₹5,500.00" not in reply["answer"]
+    assert "₹3,900" in reply["answer"] and "₹5,500" not in reply["answer"]
 
 
 def test_amounts_get_indian_commas():
@@ -150,7 +150,7 @@ async def test_a_correct_answer_is_kept_and_nothing_private_is_sent(client, dece
     assert reply == {"answer": "You spent ₹3,900 on food in November 2026.", "source": "ai", "notice": None}
     assert len(calls) == 1
     text = sent(calls[0])
-    assert "₹3,900.00" in text and "₹5,500.00" in text and "41.0%" in text  # the app did the maths
+    assert "₹3,900" in text and "₹5,500" in text and "41.0%" in text  # the app did the maths
     for private in ("SECRET-DESCRIPTION", "SECRET-NOTE", "@"):
         assert private not in text
 
@@ -167,7 +167,7 @@ async def test_two_invented_numbers_fall_back_to_our_own_answer(client, december
     calls = fake_ai(monkeypatch, ["You spent ₹4,000.", "You spent ₹4,100.", "You spent ₹3,900."])
     reply = await ask(client)
     assert reply["source"] == "app" and reply["notice"]
-    assert reply["answer"] == "You spent ₹3,900.00 on Food in November 2026."
+    assert reply["answer"] == "You spent ₹3,900 on Food in November 2026."
     assert len(calls) == 2
     assert (await ask(client))["answer"] == "You spent ₹3,900."  # the fallback was not cached
 
@@ -176,7 +176,7 @@ async def test_a_timeout_is_retried_once_then_answered_by_the_app(client, decemb
     await food_history(client)
     calls = fake_ai(monkeypatch, [timeout(), timeout(), "unused"])
     reply = await ask(client)
-    assert reply["source"] == "app" and "not answering" in reply["notice"] and "₹3,900.00" in reply["answer"]
+    assert reply["source"] == "app" and "not answering" in reply["notice"] and "₹3,900" in reply["answer"]
     assert len(calls) == 2
     usage = (await client.get("/account/export")).json()["ai_usage"]
     assert [u["count"] for u in usage] == [1]  # the retry is not taken from the user
@@ -192,7 +192,7 @@ async def test_a_provider_limit_is_explained_and_not_retried(client, december, m
     await food_history(client)
     calls = fake_ai(monkeypatch, [rate_limit(), "unused"])
     reply = await ask(client)
-    assert reply["source"] == "app" and "limit" in reply["notice"] and "₹3,900.00" in reply["answer"]
+    assert reply["source"] == "app" and "limit" in reply["notice"] and "₹3,900" in reply["answer"]
     assert len(calls) == 1
 
 
@@ -201,7 +201,7 @@ async def test_without_a_key_everything_still_works(client, december):
     await budget(client, "Food", "6000")
     reply = await ask(client, "Am I over budget anywhere?")
     assert reply["source"] == "app" and "not switched on" in reply["notice"]
-    assert "Food: ₹5,500.00 of ₹6,000.00 (91.6%)" in reply["answer"]
+    assert "Food: ₹5,500 of ₹6,000 (91.6%)" in reply["answer"]
     insights = (await client.get("/ai/insights?month=12&year=2026")).json()
     assert insights[0]["type"] == "budget_warning"
     assert (await client.get("/dashboard/overview?month=12&year=2026")).status_code == 200
@@ -261,7 +261,7 @@ async def test_one_user_never_sees_another_users_figures(make_client, december, 
     await spend(b, "Travel", "777", "2026-12-02")
     calls = fake_ai(monkeypatch, ["Yes."])
     await ask(b)
-    assert "₹777.00" in sent(calls[0]) and "₹5,500.00" not in sent(calls[0])
+    assert "₹777" in sent(calls[0]) and "₹5,500" not in sent(calls[0])
 
 
 # Insights
@@ -280,7 +280,7 @@ async def test_category_rise_needs_more_than_a_quarter(client, december):
         await spend(client, name, now, "2026-12-05")
     rises = of_type(await insights(client), "category")
     assert [i["title"] for i in rises] == ["Spending up: Food"]
-    assert "up 26.0% from ₹1,000.00" in rises[0]["description"]
+    assert "up 26.0% from ₹1,000" in rises[0]["description"]
 
 
 async def test_savings_rate_compares_finished_months(client, december):
@@ -302,7 +302,7 @@ async def test_goals_behind_and_large_payments_show_in_the_current_month_only(cl
 
     found = await insights(client)
     assert [i["type"] for i in found] == ["goal", "payment"]
-    assert "₹12,000.00 is due on 3 January 2027" in found[1]["description"]
+    assert "₹12,000 is due on 3 January 2027" in found[1]["description"]
     assert of_type(await insights(client, month=11), "goal") == []
     assert "What payments are coming up?" in (await client.get("/ai/suggestions?month=12&year=2026")).json()
 

@@ -5,8 +5,6 @@ import { MotionConfig } from "framer-motion";
 import App from "./App";
 import { isDemo } from "./demo/demoMode";
 import "@fontsource-variable/inter";
-import "@fontsource-variable/jetbrains-mono";
-import "@fontsource-variable/space-grotesk";
 import "./styles/globals.css";
 import { startErrorTracking } from "./services/errors";
 

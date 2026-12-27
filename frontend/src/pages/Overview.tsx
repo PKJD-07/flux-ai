@@ -3,11 +3,12 @@ import { Link } from 'react-router-dom';
 import { dashboardApi, transactionApi } from '../services/api';
 import { useLoad } from '../hooks/useLoad';
 import { useAppStore } from '../store/useAppStore';
-import { formatDate, formatINR, formatPercent, monthLabel, todayIST } from '../utils/format';
+import { formatDate, formatINR, formatINRExact, formatPercent, isBefore, monthLabel, NO_DATA, todayIST } from '../utils/format';
 import { BUDGET_STATUS_LABELS } from '../utils/chartColors';
 import { TransactionForm, type TransactionPayload } from '../components/transactions/TransactionForm';
 import { AiInsight } from '../components/ui/AiInsight';
 import { Badge } from '../components/ui/Badge';
+import { BigAmount } from '../components/ui/BigAmount';
 import { Button } from '../components/ui/Button';
 import { EmptyState } from '../components/ui/EmptyState';
 import { ErrorState } from '../components/ui/ErrorState';
@@ -63,8 +64,8 @@ function KpiCard({ to, label, value, tone, caption }: { to: string; label: strin
   return (
     <Link to={to} className={`${linkCardClass} px-5 py-4`}>
       <p className={captionClass}>{label}</p>
-      <p className={`mt-1.5 break-words font-display text-[clamp(22px,2.2vw,28px)] font-bold tracking-tight ${colors[0]}`}>
-        {formatINR(value)}
+      <p className="mt-1.5">
+        <BigAmount size="clamp(22px,2.2vw,28px)" className={`font-display font-bold ${colors[0]}`}>{formatINR(value)}</BigAmount>
       </p>
       <p className={`mt-1 ${captionClass}`}>{caption}</p>
       <span aria-hidden="true" className={`absolute bottom-0 left-0 h-0.5 w-0 transition-[width] duration-200 group-hover:w-full group-focus-visible:w-full ${colors[1]}`} />
@@ -72,7 +73,7 @@ function KpiCard({ to, label, value, tone, caption }: { to: string; label: strin
   );
 }
 
-function CashFlow({ months }: { months: OverviewData['cash_flow'] }) {
+function CashFlow({ months, since }: { months: OverviewData['cash_flow']; since: string | null }) {
   const latest = months[months.length - 1];
   const max = Math.max(...months.flatMap((m) => [Number(m.income), Number(m.expenses)]));
   // Heights only draw the picture. The amounts themselves come from the server.
@@ -90,12 +91,18 @@ function CashFlow({ months }: { months: OverviewData['cash_flow'] }) {
           {months.map((m) => (
             <div key={`${m.year}-${m.month}`} className="flex flex-col items-center gap-1.5">
               <div className="flex h-[72px] items-end gap-1" aria-hidden="true">
-                <div className="w-3.5 rounded-t-sm bg-income opacity-75" style={{ height: height(m.income) }} />
-                <div className="w-3.5 rounded-t-sm bg-expense opacity-75" style={{ height: height(m.expenses) }} />
+                {isBefore(m, since) ? (
+                  <span className="w-8 text-center font-mono text-[10px] leading-tight text-muted">{NO_DATA}</span>
+                ) : (
+                  <>
+                    <div className="w-3.5 rounded-t-sm bg-income opacity-75" style={{ height: height(m.income) }} />
+                    <div className="w-3.5 rounded-t-sm bg-expense opacity-75" style={{ height: height(m.expenses) }} />
+                  </>
+                )}
               </div>
               <span className={captionClass}>{monthLabel(m.month, m.year).slice(0, 3)}</span>
               <span className="sr-only">
-                income {formatINR(m.income)}, expenses {formatINR(m.expenses)}.
+                {isBefore(m, since) ? `${NO_DATA}.` : `income ${formatINR(m.income)}, expenses ${formatINR(m.expenses)}.`}
               </span>
             </div>
           ))}
@@ -109,7 +116,7 @@ function CashFlow({ months }: { months: OverviewData['cash_flow'] }) {
               <span className="h-2 w-2 rounded-full bg-expense" /> Expenses
             </span>
           </div>
-          <p className={`font-display text-2xl font-bold tracking-tight ${net < 0 ? 'text-expense' : 'text-savings'}`}>
+          <p className={`whitespace-nowrap font-display text-2xl font-bold tabular-nums tracking-[0.01em] ${net < 0 ? 'text-expense' : 'text-savings'}`}>
             {net > 0 ? '+' : ''}
             {formatINR(net)}
           </p>
@@ -175,7 +182,7 @@ function RecentActivity({ rows }: { rows: OverviewData['recent'] }) {
               </span>
               <span className={`whitespace-nowrap font-mono text-sm font-semibold ${tx.type === 'income' ? 'text-income' : 'text-expense'}`}>
                 {tx.type === 'income' ? '+' : '-'}
-                {formatINR(tx.amount)}
+                {formatINRExact(tx.amount)}
               </span>
             </Link>
           </li>
@@ -188,10 +195,12 @@ function RecentActivity({ rows }: { rows: OverviewData['recent'] }) {
 function Hero({ to, label, value, caption, negative }: { to: string; label: string; value: string; caption: string; negative: boolean }) {
   return (
     <Link to={to} className={`${linkCardClass} flex items-center justify-between gap-4 px-6 py-6 sm:px-7`}>
-      <div className="min-w-0">
+      <div className="min-w-0 flex-1">
         <h2 className={labelClass}>{label}</h2>
-        <p className={`mt-2 break-words font-display text-[clamp(32px,8vw,72px)] font-bold leading-none tracking-tight ${negative ? 'text-expense' : 'text-ink'}`}>
-          {formatINR(value)}
+        <p className="mt-2">
+          <BigAmount size="clamp(32px,8vw,72px)" className={`font-display font-bold ${negative ? 'text-expense' : 'text-ink'}`}>
+            {formatINR(value)}
+          </BigAmount>
         </p>
         <p className={`mt-3 ${captionClass}`}>{caption}</p>
       </div>
@@ -306,7 +315,7 @@ function OverviewContent({ month, year, onAdd, version }: { month: number; year:
         />
       )}
 
-      {hasCashFlow && <CashFlow months={data.cash_flow} />}
+      {hasCashFlow && <CashFlow months={data.cash_flow} since={data.first_date} />}
       <BudgetStatus data={data} period={period} />
       {data.goals.length > 0 && <Goals goals={data.goals} />}
       {data.recent.length > 0 && <RecentActivity rows={data.recent} />}

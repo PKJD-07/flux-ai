@@ -1,5 +1,6 @@
 import { useCallback } from 'react';
 import { FirstTransaction } from '../components/transactions/FirstTransaction';
+import { BigAmount } from '../components/ui/BigAmount';
 import { EmptyState } from '../components/ui/EmptyState';
 import { ErrorState } from '../components/ui/ErrorState';
 import { MonthBars } from '../components/ui/MonthBars';
@@ -21,7 +22,9 @@ function Stat({ label, value, color }: { label: string; value: string; color: st
   return (
     <div className="min-w-0 rounded-xl border border-line bg-surface p-5">
       <p className={captionClass}>{label}</p>
-      <p className={`mt-1.5 break-words font-mono text-xl font-semibold ${color}`}>{value}</p>
+      <p className="mt-1.5">
+        <BigAmount size="1.25rem" className={`font-mono font-semibold ${color}`}>{value}</BigAmount>
+      </p>
     </div>
   );
 }
@@ -52,9 +55,9 @@ function CashFlowContent({ month, year }: { month: number; year: number }) {
   return (
     <div className="space-y-5">
       <div>
-        <p className={`break-words font-display text-[clamp(28px,6vw,48px)] font-bold tracking-tight ${netColor(latest.net)}`}>
+        <BigAmount size="clamp(28px,6vw,48px)" className={`font-display font-bold ${netColor(latest.net)}`}>
           {signed(latest.net)}
-        </p>
+        </BigAmount>
         <p className={captionClass}>Net · {monthLabel(month, year)}</p>
       </div>
 
@@ -67,6 +70,7 @@ function CashFlowContent({ month, year }: { month: number; year: number }) {
       <Panel title="Monthly income vs expenses" note={range}>
         <MonthBars
           height={180}
+          since={data.first_date}
           months={data.months.map((m) => ({
             year: m.year,
             month: m.month,
@@ -130,7 +134,7 @@ export function CashFlow() {
     <>
       <PageHeader
         label="Cash flow analysis"
-        title="Cash Flow"
+        title="Cash flow"
         actions={<MonthPicker month={periodMonth} year={periodYear} onChange={setPeriod} />}
       />
       <CashFlowContent key={`${periodYear}-${periodMonth}`} month={periodMonth} year={periodYear} />

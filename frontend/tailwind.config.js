@@ -21,7 +21,7 @@ export default {
           2: "var(--flux-text-secondary)",
         },
         muted: "var(--flux-text-muted)",
-        accent: { DEFAULT: "var(--flux-accent)", soft: "var(--flux-accent-soft)" },
+        accent: { DEFAULT: "var(--flux-accent)", soft: "var(--flux-accent-soft)", fill: "var(--flux-accent-fill)" },
         "on-accent": "var(--flux-on-accent)",
         income: { DEFAULT: "var(--flux-income)", soft: "var(--flux-income-soft)" },
         expense: { DEFAULT: "var(--flux-expense)", soft: "var(--flux-expense-soft)" },
@@ -34,12 +34,13 @@ export default {
         },
         ai: { DEFAULT: "var(--flux-ai)", soft: "var(--flux-ai-soft)" },
       },
-      // Inter is second in each list so it covers any glyph (such as ₹) the first font lacks
-      fontFamily: {
-        sans: ['"Inter Variable"', "system-ui", "sans-serif"],
-        display: ['"Space Grotesk Variable"', '"Inter Variable"', "sans-serif"],
-        mono: ['"JetBrains Mono Variable"', '"Inter Variable"', "monospace"],
-      },
+      // The device's own font, then our copy of Inter. "mono" is the same stack: no monospace labels
+      fontFamily: Object.fromEntries(
+        ["sans", "display", "mono"].map((name) => [
+          name,
+          ["system-ui", "-apple-system", '"Segoe UI"', '"Inter Variable"', "sans-serif"],
+        ]),
+      ),
     },
   },
   plugins: [],

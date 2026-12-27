@@ -55,7 +55,7 @@ export function TabsTrigger({ value, children, className = '', disabled = false 
     <button
       onClick={() => !disabled && context.onValueChange(value)}
       disabled={disabled}
-      className={`flex items-center justify-center py-3 px-4 font-mono text-[11px] uppercase tracking-wider transition-colors border-b-2 -mb-px ${
+      className={`flex items-center justify-center py-3 px-4 text-sm font-medium transition-colors border-b-2 -mb-px ${
         isActive
           ? 'border-accent text-accent'
           : 'border-transparent text-ink-2 hover:text-ink'
@@ -84,9 +84,10 @@ export function TabsContent({ value, children, className = '' }: TabsContentProp
 
   return (
     <motion.div
-      initial={{ opacity: 0, y: 10 }}
-      animate={{ opacity: 1, y: 0 }}
-      exit={{ opacity: 0, y: -10 }}
+      initial={{ opacity: 0 }}
+      animate={{ opacity: 1 }}
+      exit={{ opacity: 0 }}
+      transition={{ duration: 0.15 }}
       className={className}
     >
       {children}

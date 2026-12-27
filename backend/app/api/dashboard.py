@@ -12,7 +12,7 @@ from app.services.aggregation import (
     get_spending_by_top_category,
     get_monthly_totals,
     get_recent_transactions,
-    has_transactions,
+    first_transaction_date,
 )
 from app.services.budgets import compute_budget_progress
 from app.services.pages import income_page, expenses_page, cash_flow_page
@@ -49,8 +49,11 @@ async def dashboard_overview(
     recent = await get_recent_transactions(db, user_id, month, year)
     accounts = await account_summary(db, user_id)
 
+    first_date = await first_transaction_date(db, user_id)
+
     return _money_as_text({
-        "has_transactions": await has_transactions(db, user_id),
+        "has_transactions": first_date is not None,
+        "first_date": first_date,
         "income": income,
         "expenses": current["expenses"],
         "savings": savings,

@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Badge } from '../ui/Badge';
-import { formatDate, formatINR } from '../../utils/format';
+import { formatDate, formatINRExact } from '../../utils/format';
 import type { Transaction, Category } from '../../types';
 
 interface TransactionListProps {
@@ -56,7 +56,7 @@ export function TransactionList({ transactions, categories, onEdit, onDelete, on
               }`}
             >
               {tx.type === 'income' ? '+' : '-'}
-              {formatINR(tx.amount)}
+              {formatINRExact(tx.amount)}
             </span>
             <div className="flex basis-full items-center gap-3 md:contents">
               {/* Stacked on phones, so every row fits its buttons beside them */}

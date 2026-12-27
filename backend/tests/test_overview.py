@@ -194,6 +194,6 @@ async def test_an_almost_full_budget_is_not_called_full(client, set_today):
 def test_rupees_use_indian_grouping():
     from app.services.ai_data import rupees as _rupees
 
-    assert _rupees(Decimal("900")) == "\u20b9900.00"
-    assert _rupees(Decimal("5000")) == "\u20b95,000.00"
+    assert _rupees(Decimal("900")) == "\u20b9900"
+    assert _rupees(Decimal("5000")) == "\u20b95,000"
     assert _rupees(Decimal("1234567.5")) == "\u20b912,34,567.50"

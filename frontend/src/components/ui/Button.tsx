@@ -9,16 +9,16 @@ interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
 }
 
 const variantClasses = {
-  accent: 'bg-accent text-on-accent hover:brightness-110',
-  surface: 'bg-surface-el text-ink border border-line-em hover:bg-surface-hi hover:border-line-strong',
+  accent: 'bg-accent-fill text-on-accent hover:brightness-110',
+  surface: 'bg-surface-el text-ink border border-line-em hover:bg-surface-hi',
   danger: 'bg-critical-fill text-white hover:brightness-90',
   ghost: 'hover:bg-surface-hi', // no text colour of its own, so callers can set one
 };
 
 const sizeClasses = {
-  sm: 'px-3 py-1.5 text-[11px]',
-  md: 'px-4 py-2 text-xs',
-  lg: 'px-6 py-3 text-sm',
+  sm: 'px-3.5 py-1.5 text-xs',
+  md: 'px-5 py-2 text-sm',
+  lg: 'px-6 py-3 text-base',
 };
 
 export const Button = forwardRef<HTMLButtonElement, ButtonProps>(
@@ -27,7 +27,7 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(
       <button
         ref={ref}
         type={type}
-        className={`inline-flex items-center justify-center rounded-lg font-mono font-semibold uppercase tracking-wider transition disabled:cursor-not-allowed disabled:opacity-50 ${variantClasses[variant]} ${sizeClasses[size]} ${className}`}
+        className={`inline-flex items-center justify-center rounded-full font-medium transition disabled:cursor-not-allowed disabled:opacity-50 ${variantClasses[variant]} ${sizeClasses[size]} ${className}`}
         disabled={disabled || loading}
         {...props}
       >

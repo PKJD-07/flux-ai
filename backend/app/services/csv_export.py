@@ -77,7 +77,7 @@ async def export_transactions_csv(
         cat_name = tx.category.name if tx.category else ""
         writer.writerow([
             tx.date.isoformat(),
-            str(tx.amount),
+            f"{tx.amount:.2f}",  # always with paise, so 45000 reads 45000.00
             tx.type,
             defuse(cat_name),
             defuse(tx.description or ""),

@@ -1,6 +1,12 @@
+// Whole rupees are shown without ".00". Paise show when there are any
 export function formatINR(amount: string | number): string {
+  return formatINRExact(amount).replace(/\.00$/, '');
+}
+
+// Always with paise: for transaction lists and forms
+export function formatINRExact(amount: string | number): string {
   const num = typeof amount === 'string' ? parseFloat(amount) : amount;
-  if (isNaN(num)) return '₹0';
+  if (isNaN(num)) return '₹0.00';
 
   return new Intl.NumberFormat('en-IN', {
     style: 'currency',
@@ -35,6 +41,13 @@ export function todayIST(): string {
 
 export function monthLabel(month: number, year: number): string {
   return `${MONTHS[month - 1]} ${year}`;
+}
+
+export const NO_DATA = 'No data yet';
+
+// True for a month that ended before the user's first transaction (`since`, as YYYY-MM-DD)
+export function isBefore({ year, month }: { year: number; month: number }, since: string | null): boolean {
+  return Boolean(since) &&`${year}-${String(month).padStart(2, '0')}` < since!.slice(0, 7);
 }
 
 // The first and last day of a month, as the API's date filters expect them

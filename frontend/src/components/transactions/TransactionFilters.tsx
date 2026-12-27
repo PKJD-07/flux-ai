@@ -28,7 +28,7 @@ function Pill({ active, onClick, children }: { active: boolean; onClick: () => v
       onClick={onClick}
       aria-pressed={active}
       className={`rounded-full border px-3 py-1.5 font-mono text-[11px] uppercase tracking-[0.1em] transition-colors ${
-        active ? 'border-accent bg-accent text-on-accent' : 'border-line-em text-ink-2 hover:bg-surface-hi hover:text-ink'
+        active ? 'border-accent-fill bg-accent-fill text-on-accent' : 'border-line-em text-ink-2 hover:bg-surface-hi hover:text-ink'
       }`}
     >
       {children}

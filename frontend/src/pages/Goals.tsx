@@ -14,7 +14,7 @@ import { Select } from '../components/ui/Select';
 import { useLoad } from '../hooks/useLoad';
 import { useSave } from '../hooks/useSave';
 import { goalApi } from '../services/api';
-import { formatDate, formatINR, todayIST } from '../utils/format';
+import { formatDate, formatINR, formatINRExact, todayIST } from '../utils/format';
 import type { Goal } from '../types';
 
 const ICONS = [
@@ -41,9 +41,9 @@ function advice(goal: Goal): string {
 function GoalForm({ goal, onClose, onSaved }: { goal: Goal | null; onClose: () => void; onSaved: () => void }) {
   const [name, setName] = useState(goal?.name ?? '');
   const [icon, setIcon] = useState(goal?.icon ?? ICONS[0][0]);
-  const [target, setTarget] = useState(goal ? String(Number(goal.target_amount)) : '');
+  const [target, setTarget] = useState(goal ? Number(goal.target_amount).toFixed(2) : '');
   const [date, setDate] = useState(goal?.target_date ?? '');
-  const [monthly, setMonthly] = useState(goal ? String(Number(goal.monthly_contribution)) : '');
+  const [monthly, setMonthly] = useState(goal ? Number(goal.monthly_contribution).toFixed(2) : '');
   const [errors, setErrors] = useState<{ name?: string; target?: string; date?: string; monthly?: string }>({});
   const { saving, error, run } = useSave();
 
@@ -135,7 +135,7 @@ function MoneyForm({ goal, onClose, onSaved }: { goal: Goal; onClose: () => void
                 <span className="text-ink-2">{[formatDate(c.date), c.note].filter(Boolean).join(' · ')}</span>
                 <span className={Number(c.amount) < 0 ? 'text-expense' : 'text-savings'}>
                   {Number(c.amount) > 0 ? '+' : ''}
-                  {formatINR(c.amount)}
+                  {formatINRExact(c.amount)}
                 </span>
               </li>
             ))}
