@@ -1,23 +1,30 @@
-import { useState, useEffect } from 'react';
-import { Calendar, DollarSign } from 'lucide-react';
+import { useState, useEffect, Fragment } from 'react';
 import { Modal } from '../ui/Modal';
 import { Button } from '../ui/Button';
-import { format } from 'date-fns';
-import { categoryApi } from '../../services/api';
-import type { Category, Transaction } from '../../types';
+import { controlClass, Field, FieldShell } from '../ui/Field';
+import { Select } from '../ui/Select';
+import { todayIST } from '../../utils/format';
+import { bankApi, categoryApi } from '../../services/api';
+import type { Account, Category, Transaction } from '../../types';
 
 interface TransactionFormProps {
   isOpen: boolean;
   onClose: () => void;
-  onSubmit: (data: TransactionFormData) => Promise<void>;
-  initialData?: Transaction | null;
+  onSubmit: (data: TransactionPayload) => Promise<void>;
+  initialData?: FormSource | null;
+  // Editing what a series repeats, not one transaction
+  isSeries?: boolean;
+  // Show the fields where they are, without the dialog around them
+  inline?: boolean;
   isLoading?: boolean;
+  error?: string | null;
 }
 
 type TransactionFormData = {
   amount: string;
   type: 'income' | 'expense';
   category_id: string;
+  account_id: string; // '' for none
   description: string;
   date: string;
   payment_method: string;
@@ -26,34 +33,69 @@ type TransactionFormData = {
   recurring_frequency: string;
 };
 
+type FormSource = Pick<
+  Transaction,
+  'amount' | 'type' | 'category_id' | 'account_id' | 'description' | 'date' | 'payment_method' | 'notes' | 'is_recurring' | 'recurring_frequency'
+>;
+
+// What gets sent. Fields a form does not show are left out.
+export type TransactionPayload = Omit<TransactionFormData, 'account_id' | 'date' | 'is_recurring' | 'recurring_frequency'> & {
+  account_id: string | null;
+  date?: string;
+  is_recurring?: boolean;
+  recurring_frequency?: string | null;
+};
+
 const FREQUENCIES = ['weekly', 'monthly', 'quarterly', 'yearly'];
+
+function emptyForm(): TransactionFormData {
+  return {
+    amount: '',
+    type: 'expense',
+    category_id: '',
+    account_id: '',
+    description: '',
+    date: todayIST(),
+    payment_method: '',
+    notes: '',
+    is_recurring: false,
+    recurring_frequency: 'monthly',
+  };
+}
 
 export function TransactionForm({
   isOpen,
   onClose,
   onSubmit,
   initialData,
+  isSeries = false,
+  inline = false,
   isLoading = false,
+  error,
 }: TransactionFormProps) {
-  const [formData, setFormData] = useState<TransactionFormData>({
-    amount: '',
-    type: 'expense',
-    category_id: '',
-    description: '',
-    date: format(new Date(), 'yyyy-MM-dd'),
-    payment_method: '',
-    notes: '',
-    is_recurring: false,
-    recurring_frequency: 'monthly',
-  });
+  const [formData, setFormData] = useState<TransactionFormData>(emptyForm);
   const [errors, setErrors] = useState<Partial<TransactionFormData>>({});
   const [localCategories, setLocalCategories] = useState<Category[]>([]);
+
+  const [accounts, setAccounts] = useState<Account[]>([]);
+
+  useEffect(() => {
+    let mounted = true;
+    if (isOpen) {
+      bankApi.list().then(
+        (res) => mounted && setAccounts(res.data.accounts),
+        () => {}, // the form works without the list
+      );
+    }
+    return () => { mounted = false; };
+  }, [isOpen]);
 
   // Load categories when modal opens
   useEffect(() => {
     let mounted = true;
     if (isOpen) {
-      categoryApi.list().then((res) => {
+      // Deleted ones too, so an old transaction can keep its category
+      categoryApi.list(true).then((res) => {
         if (mounted) setLocalCategories(res.data);
       });
     }
@@ -64,9 +106,10 @@ export function TransactionForm({
   useEffect(() => {
     if (initialData) {
       setFormData({
-        amount: initialData.amount,
+        amount: Number(initialData.amount).toFixed(2),
         type: initialData.type,
         category_id: initialData.category_id,
+        account_id: initialData.account_id || '',
         description: initialData.description || '',
         date: initialData.date.split('T')[0],
         payment_method: initialData.payment_method || '',
@@ -75,17 +118,7 @@ export function TransactionForm({
         recurring_frequency: initialData.recurring_frequency || 'monthly',
       });
     } else {
-      setFormData({
-        amount: '',
-        type: 'expense',
-        category_id: '',
-        description: '',
-        date: format(new Date(), 'yyyy-MM-dd'),
-        payment_method: '',
-        notes: '',
-        is_recurring: false,
-        recurring_frequency: 'monthly',
-      });
+      setFormData(emptyForm());
     }
     setErrors({});
   }, [initialData, isOpen]);
@@ -94,6 +127,8 @@ export function TransactionForm({
     const newErrors: Partial<TransactionFormData> = {};
     if (!formData.amount || parseFloat(formData.amount) <= 0) {
       newErrors.amount = 'Amount must be greater than 0';
+    } else if (!/^\d*(\.\d{1,2}0*)?$/.test(formData.amount)) {
+      newErrors.amount = 'Use at most 2 decimal places'; // saved amounts carry trailing zeros
     }
     if (!formData.category_id) {
       newErrors.category_id = 'Category is required';
@@ -103,6 +138,8 @@ export function TransactionForm({
     }
     if (!formData.date) {
       newErrors.date = 'Date is required';
+    } else if (!/^(20\d\d|2100)-/.test(formData.date)) {
+      newErrors.date = 'The year must be between 2000 and 2100';
     }
     if (formData.is_recurring && !formData.recurring_frequency) {
       newErrors.recurring_frequency = 'Frequency is required for recurring transactions';
@@ -114,191 +151,209 @@ export function TransactionForm({
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!validate()) return;
-    await onSubmit(formData);
+    const { date, is_recurring, recurring_frequency, account_id, ...rest } = formData;
+    const fields = { ...rest, account_id: account_id || null };
+    const frequency = is_recurring ? recurring_frequency : null;
+    if (isSeries) {
+      await onSubmit({ ...fields, recurring_frequency: frequency });
+    } else if (partOfSeries) {
+      await onSubmit({ ...fields, date });
+    } else {
+      await onSubmit({ ...fields, date, is_recurring, recurring_frequency: frequency });
+    }
   };
 
-  const filteredCategories = localCategories.filter(
-    (c) => !c.deleted_at && (c.is_default || c.user_id === 'current')
+  // A saved recurring transaction is managed from Settings
+  const partOfSeries = !isSeries && Boolean(initialData?.is_recurring);
+
+  const activeCategories = localCategories.filter(
+    (c) => c.kind === formData.type && (!c.deleted_at || c.id === initialData?.category_id)
+  );
+  const activeIds = new Set(activeCategories.map((c) => c.id));
+  // A subcategory whose parent was deleted is listed at top level, so it stays selectable
+  const topCategories = activeCategories.filter(
+    (c) => !c.parent_category_id || !activeIds.has(c.parent_category_id)
   );
 
-  return (
-    <Modal
-      isOpen={isOpen}
-      onClose={onClose}
-      title={initialData ? 'Edit Transaction' : 'New Transaction'}
-      size="lg"
-    >
-      <form onSubmit={handleSubmit} className="space-y-4">
+  const form = (
+      <form
+        onSubmit={handleSubmit}
+        onKeyDown={inline ? (e) => e.key === 'Escape' && onClose() : undefined}
+        noValidate
+        className="space-y-4"
+      >
         <div className="grid gap-4 sm:grid-cols-2">
-          <div>
-            <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
-              Amount <span className="text-red-500">*</span>
-            </label>
-            <div className="relative">
-              <DollarSign className="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-gray-400" />
-              <input
-                type="number"
-                step="0.01"
-                min="0.01"
-                value={formData.amount}
-                onChange={(e) => setFormData({ ...formData, amount: e.target.value })}
-                className={`w-full pl-10 pr-4 py-2 border rounded-lg bg-white dark:bg-gray-700 text-gray-900 dark:text-gray-100 ${
-                  errors.amount ? 'border-red-500' : 'border-gray-300 dark:border-gray-600'
-                } focus:ring-2 focus:ring-indigo-500 focus:border-transparent`}
-                placeholder="0.00"
-              />
-            </div>
-            {errors.amount && <p className="mt-1 text-sm text-red-500">{errors.amount}</p>}
-          </div>
-
-          <div>
-            <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
-              Type <span className="text-red-500">*</span>
-            </label>
-            <select
-              value={formData.type}
-              onChange={(e) => setFormData({ ...formData, type: e.target.value as 'income' | 'expense' })}
-              className="w-full px-4 py-2 border rounded-lg bg-white dark:bg-gray-700 text-gray-900 dark:text-gray-100 focus:ring-2 focus:ring-indigo-500 focus:border-transparent"
-            >
-              <option value="expense">Expense</option>
-              <option value="income">Income</option>
-            </select>
-          </div>
-        </div>
-
-        <div>
-          <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
-            Category <span className="text-red-500">*</span>
-          </label>
-          <select
-            value={formData.category_id}
-            onChange={(e) => setFormData({ ...formData, category_id: e.target.value })}
-            className={`w-full px-4 py-2 border rounded-lg bg-white dark:bg-gray-700 text-gray-900 dark:text-gray-100 focus:ring-2 focus:ring-indigo-500 focus:border-transparent ${
-              errors.category_id ? 'border-red-500' : 'border-gray-300 dark:border-gray-600'
-            }`}
-          >
-            <option value="">Select a category</option>
-            {filteredCategories
-              .filter((c) => !c.parent_category_id)
-              .map((cat) => (
-                <optgroup key={cat.id} label={cat.name}>
-                  {filteredCategories
-                    .filter((c) => c.parent_category_id === cat.id)
-                    .map((sub) => (
-                      <option key={sub.id} value={sub.id}>
-                        — {sub.name}
-                      </option>
-                    ))}
-                </optgroup>
-              ))}
-          </select>
-          {errors.category_id && <p className="mt-1 text-sm text-red-500">{errors.category_id}</p>}
-        </div>
-
-        <div>
-          <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
-            Description <span className="text-red-500">*</span>
-          </label>
-          <input
-            type="text"
-            value={formData.description}
-            onChange={(e) => setFormData({ ...formData, description: e.target.value })}
-            className={`w-full px-4 py-2 border rounded-lg bg-white dark:bg-gray-700 text-gray-900 dark:text-gray-100 ${
-              errors.description ? 'border-red-500' : 'border-gray-300 dark:border-gray-600'
-            } focus:ring-2 focus:ring-indigo-500 focus:border-transparent`}
-            placeholder="e.g., Grocery shopping, Salary, etc."
+          <Field
+            label="Amount (₹)"
+            autoFocus={inline}
+            type="number"
+            inputMode="decimal"
+            step="0.01"
+            min="0.01"
+            required
+            value={formData.amount}
+            onChange={(e) => setFormData({ ...formData, amount: e.target.value })}
+            error={errors.amount}
+            placeholder="0.00"
           />
-          {errors.description && <p className="mt-1 text-sm text-red-500">{errors.description}</p>}
+          <Select
+            label="Type"
+            value={formData.type}
+            onChange={(e) => {
+              const type = e.target.value as 'income' | 'expense';
+              // The old category belongs to the other type. Going back restores the saved one.
+              const category_id = initialData?.type === type ? initialData.category_id : '';
+              setFormData({ ...formData, type, category_id });
+            }}
+          >
+            <option value="expense">Expense</option>
+            <option value="income">Income</option>
+          </Select>
         </div>
+
+        <Select
+          label="Category"
+          required
+          value={formData.category_id}
+          onChange={(e) => setFormData({ ...formData, category_id: e.target.value })}
+          error={errors.category_id}
+        >
+          <option value="">Select a category</option>
+          {topCategories.map((cat) => (
+            <Fragment key={cat.id}>
+              <option value={cat.id}>{cat.name}</option>
+              {activeCategories
+                .filter((c) => c.parent_category_id === cat.id)
+                .map((sub) => (
+                  <option key={sub.id} value={sub.id}>
+                    — {sub.name}
+                  </option>
+                ))}
+            </Fragment>
+          ))}
+        </Select>
+
+        {accounts.length > 0 && (
+          <Select
+            label="Account"
+            value={formData.account_id}
+            onChange={(e) => setFormData({ ...formData, account_id: e.target.value })}
+          >
+            <option value="">No account</option>
+            {accounts.map((a) => (
+              <option key={a.id} value={a.id}>
+                {a.name}
+              </option>
+            ))}
+          </Select>
+        )}
+
+        <Field
+          label="Description"
+          required
+          maxLength={500}
+          value={formData.description}
+          onChange={(e) => setFormData({ ...formData, description: e.target.value })}
+          error={errors.description}
+          placeholder="e.g. Groceries, Salary"
+        />
 
         <div className="grid gap-4 sm:grid-cols-2">
-          <div>
-            <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
-              Date <span className="text-red-500">*</span>
-            </label>
-            <div className="relative">
-              <Calendar className="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-gray-400" />
-              <input
-                type="date"
-                value={formData.date}
-                onChange={(e) => setFormData({ ...formData, date: e.target.value })}
-                className={`w-full pl-10 pr-4 py-2 border rounded-lg bg-white dark:bg-gray-700 text-gray-900 dark:text-gray-100 ${
-                  errors.date ? 'border-red-500' : 'border-gray-300 dark:border-gray-600'
-                } focus:ring-2 focus:ring-indigo-500 focus:border-transparent`}
-              />
-            </div>
-            {errors.date && <p className="mt-1 text-sm text-red-500">{errors.date}</p>}
-          </div>
-
-          <div>
-            <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
-              Payment Method
-            </label>
-            <input
-              type="text"
-              value={formData.payment_method}
-              onChange={(e) => setFormData({ ...formData, payment_method: e.target.value })}
-              className="w-full px-4 py-2 border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-700 text-gray-900 dark:text-gray-100 focus:ring-2 focus:ring-indigo-500 focus:border-transparent"
-              placeholder="Cash, Card, UPI, etc."
+          {!isSeries && (
+            <Field
+              label="Date"
+              type="date"
+              min="2000-01-01"
+              max="2100-12-31"
+              required
+              value={formData.date}
+              onChange={(e) => setFormData({ ...formData, date: e.target.value })}
+              error={errors.date}
             />
-          </div>
+          )}
+          <Field
+            label="Payment method"
+            maxLength={50}
+            value={formData.payment_method}
+            onChange={(e) => setFormData({ ...formData, payment_method: e.target.value })}
+            placeholder="Cash, Card, UPI…"
+          />
         </div>
 
-        <div>
-          <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Notes</label>
+        <FieldShell id="transaction-notes" label="Notes">
           <textarea
+            id="transaction-notes"
             value={formData.notes}
             onChange={(e) => setFormData({ ...formData, notes: e.target.value })}
             rows={3}
-            className="w-full px-4 py-2 border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-700 text-gray-900 dark:text-gray-100 focus:ring-2 focus:ring-indigo-500 focus:border-transparent"
-            placeholder="Optional notes..."
+            maxLength={2000}
+            className={controlClass}
+            placeholder="Optional"
           />
-        </div>
+        </FieldShell>
 
-        <div className="border-t border-gray-200 dark:border-gray-700 pt-4">
-          <label className="flex items-center gap-2 cursor-pointer">
-            <input
-              type="checkbox"
-              checked={formData.is_recurring}
-              onChange={(e) => setFormData({ ...formData, is_recurring: e.target.checked })}
-              className="w-4 h-4 text-indigo-600 border-gray-300 rounded focus:ring-indigo-500"
-            />
-            <span className="text-sm font-medium text-gray-700 dark:text-gray-300">Recurring transaction</span>
-          </label>
-          {formData.is_recurring && (
-            <div className="mt-3">
-              <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
-                Frequency <span className="text-red-500">*</span>
+        {isSeries && (
+          <p className="text-sm text-ink-2">Changes apply to upcoming payments only. Past ones stay as they are.</p>
+        )}
+        {partOfSeries && (
+          <p className="text-sm text-ink-2">
+            This changes this transaction only. Active series are managed in Settings, under Recurring transactions.
+          </p>
+        )}
+
+        {!partOfSeries && (
+          <div className="space-y-3 border-t border-line pt-4">
+            {!isSeries && (
+              <label className="flex cursor-pointer items-center gap-2 text-sm text-ink">
+                <input
+                  type="checkbox"
+                  checked={formData.is_recurring}
+                  onChange={(e) => setFormData({ ...formData, is_recurring: e.target.checked })}
+                  className="h-4 w-4 accent-[var(--flux-accent)]"
+                />
+                Recurring transaction
               </label>
-              <select
+            )}
+            {formData.is_recurring && (
+              <Select
+                label="Frequency"
                 value={formData.recurring_frequency}
                 onChange={(e) => setFormData({ ...formData, recurring_frequency: e.target.value })}
-                className={`w-full px-4 py-2 border rounded-lg bg-white dark:bg-gray-700 text-gray-900 dark:text-gray-100 ${
-                  errors.recurring_frequency ? 'border-red-500' : 'border-gray-300 dark:border-gray-600'
-                } focus:ring-2 focus:ring-indigo-500 focus:border-transparent`}
+                error={errors.recurring_frequency}
               >
                 {FREQUENCIES.map((freq) => (
                   <option key={freq} value={freq}>
                     {freq.charAt(0).toUpperCase() + freq.slice(1)}
                   </option>
                 ))}
-              </select>
-              {errors.recurring_frequency && (
-                <p className="mt-1 text-sm text-red-500">{errors.recurring_frequency}</p>
-              )}
-            </div>
-          )}
-        </div>
+              </Select>
+            )}
+          </div>
+        )}
 
-        <div className="flex justify-end gap-3 pt-4 border-t border-gray-200 dark:border-gray-700">
-          <Button type="button" variant="ghost" onClick={onClose} disabled={isLoading}>
+        {error && <p role="alert" className="text-sm text-critical">{error}</p>}
+
+        <div className="flex justify-end gap-3 border-t border-line pt-4">
+          <Button variant="surface" onClick={onClose} disabled={isLoading}>
             Cancel
           </Button>
           <Button type="submit" loading={isLoading}>
-            {initialData ? 'Save Changes' : 'Create Transaction'}
+            {initialData ? 'Save changes' : 'Create transaction'}
           </Button>
         </div>
       </form>
+  );
+
+  if (inline) return form;
+
+  return (
+    <Modal
+      isOpen={isOpen}
+      onClose={onClose}
+      title={isSeries ? 'Edit series' : initialData ? 'Edit transaction' : 'New transaction'}
+      size="lg"
+    >
+      {form}
     </Modal>
   );
 }

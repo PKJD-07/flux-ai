@@ -1,0 +1,31 @@
+name: Weekly backup
+
+# Needs two repository secrets: BACKUP_DATABASE_URL and BACKUP_PASSPHRASE (docs/DEPLOY.md)
+on:
+  schedule:
+    - cron: "30 20 * * 6" # Sundays, 2:00 in the morning in India
+  workflow_dispatch: # the "Run workflow" button
+
+permissions:
+  contents: read
+
+jobs:
+  backup:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+      - name: Install PostgreSQL 18 tools
+        run: |
+          sudo /usr/share/postgresql-common/pgdg/apt.postgresql.org.sh -y
+          sudo apt-get install -y postgresql-client-18
+          echo /usr/lib/postgresql/18/bin >> "$GITHUB_PATH"
+      - run: bash scripts/backup.sh
+        env:
+          BACKUP_DATABASE_URL: ${{ secrets.BACKUP_DATABASE_URL }}
+          BACKUP_PASSPHRASE: ${{ secrets.BACKUP_PASSPHRASE }}
+      - uses: actions/upload-artifact@v7
+        with:
+          name: database-backup
+          path: backups/*.dump.gpg
+          retention-days: 30
+          if-no-files-found: error

@@ -10,6 +10,19 @@ from sqlalchemy.orm import selectinload
 from app.models.transaction import Transaction
 from app.models.category import Category
 from app.services.transactions import TransactionFilters
+from app.services.recurring import not_upcoming
+
+# A spreadsheet runs a cell that starts with one of these as a formula
+FORMULA_STARTS = ("=", "+", "-", "@", "\t", "\r")
+
+
+def defuse(text: str) -> str:
+    return "'" + text if text.startswith(FORMULA_STARTS) else text
+
+
+def undo_defuse(text: str) -> str:
+    """For importing a file this app exported."""
+    return text[1:] if text.startswith("'") and text[1:].startswith(FORMULA_STARTS) else text
 
 
 async def export_transactions_csv(
@@ -18,7 +31,7 @@ async def export_transactions_csv(
     filters: TransactionFilters,
 ) -> str:
     # Build query with joined Category to avoid N+1
-    stmt = select(Transaction).options(selectinload(Transaction.category)).where(Transaction.user_id == user_id)
+    stmt = select(Transaction).options(selectinload(Transaction.category)).where(Transaction.user_id == user_id, not_upcoming())
     if not filters.include_deleted:
         stmt = stmt.where(Transaction.deleted_at.is_(None))
     if filters.date_from:
@@ -47,13 +60,12 @@ async def export_transactions_csv(
     else:  # date
         stmt = stmt.order_by(Transaction.date.desc())
 
-    offset = (filters.page - 1) * filters.page_size
-    stmt = stmt.offset(offset).limit(filters.page_size)
-
+    # No paging here: an export is a backup, so it has to hold every matching row
     result = await db.execute(stmt)
     rows = result.scalars().all()
 
     output = io.StringIO()
+    output.write("\ufeff")  # without this Excel garbles the rupee sign and Hindi text
     writer = csv.writer(output)
 
     writer.writerow([
@@ -65,12 +77,12 @@ async def export_transactions_csv(
         cat_name = tx.category.name if tx.category else ""
         writer.writerow([
             tx.date.isoformat(),
-            str(tx.amount),
+            f"{tx.amount:.2f}",  # always with paise, so 45000 reads 45000.00
             tx.type,
-            cat_name,
-            tx.description or "",
-            tx.payment_method or "",
-            tx.notes or "",
+            defuse(cat_name),
+            defuse(tx.description or ""),
+            defuse(tx.payment_method or ""),
+            defuse(tx.notes or ""),
             str(tx.is_recurring).lower(),
             tx.recurring_frequency or "",
         ])

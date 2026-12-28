@@ -222,6 +222,9 @@ backend/uploads/
 
 # Frontend Vite env (only non-secret VITE_ vars, safe to commit)
 !frontend/.env
+# Local overrides are never committed
+.env.local
+.env.*.local
 
 # Frontend build artifacts and dependencies
 node_modules/
@@ -230,5 +233,16 @@ frontend/dist/
 frontend/*.tgz
 frontend/temp_*/
 frontend/tsc_output.txt
-frontend/package-lock.json
-package-lock.json
+/package-lock.json
+
+# Browser test output
+frontend/test-results/
+frontend/playwright-report/
+
+# Database backups hold everyone's records
+backups/
+*.dump
+*.dump.gpg
+
+# Approved visual design, read-only reference (never commit or ship)
+design-reference/

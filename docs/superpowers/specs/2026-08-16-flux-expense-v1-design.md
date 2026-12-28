@@ -128,7 +128,6 @@ Users can create custom top-level categories and subcategories under any parent.
 
 ```
 flux-ai/
-├── docker-compose.yml
 ├── .env.example
 ├── README.md
 ├── .gitignore
@@ -359,42 +358,14 @@ Claude **never** does arithmetic. It only receives computed `Decimal` values and
 
 ## 7. Local Development
 
-### 7.1 docker-compose.yml
-```yaml
-services:
-  postgres:
-    image: postgres:16
-    environment:
-      POSTGRES_DB: flux_expense
-      POSTGRES_USER: flux
-      POSTGRES_PASSWORD: flux
-    ports:
-      - "5432:5432"
-    volumes:
-      - postgres_data:/var/lib/postgresql/data
-    healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U flux -d flux_expense"]
-      interval: 5s
-      timeout: 3s
-      retries: 5
+### 7.1 Database (Neon)
+The database is Neon, an online PostgreSQL. Create two databases in one Neon project: `flux_dev` and `flux_test`. Copy each connection string from **Connect** in the Neon console.
 
-  # optional: pgadmin
-  # pgadmin:
-  #   image: dpage/pgadmin4
-  #   environment:
-  #     PGADMIN_DEFAULT_EMAIL: admin@local
-  #     PGADMIN_DEFAULT_PASSWORD: admin
-  #   ports:
-  #     - "5050:80"
-
-volumes:
-  postgres_data:
-```
-
-### 7.2 .env.example
+### 7.2 backend/.env
 ```bash
-DATABASE_URL=postgresql+asyncpg://flux:flux@localhost:5432/flux_expense
-ANTHROPIC_API_KEY=sk-ant-...
+DATABASE_URL=postgresql://USER:PASSWORD@HOST/flux_dev?sslmode=require&channel_binding=require
+TEST_DATABASE_URL=postgresql://USER:PASSWORD@HOST/flux_test?sslmode=require&channel_binding=require
+GROQ_API_KEY=gsk-...
 RECEIPTS_DIR=./uploads/receipts
 # V1 constant user ID (seeded by migration)
 DEFAULT_USER_ID=00000000-0000-0000-0000-000000000001
@@ -402,14 +373,13 @@ DEFAULT_USER_ID=00000000-0000-0000-0000-000000000001
 
 ### 7.3 Commands
 ```bash
-# Start DB
-docker compose up -d
-
 # Backend
 cd backend
-uv sync  # or poetry install
-uv run alembic upgrade head
-uv run uvicorn app.main:app --reload
+python -m venv venv
+venv\Scripts\activate
+pip install -e ".[test]"
+alembic upgrade head
+uvicorn app.main:app --reload
 
 # Frontend
 cd frontend
@@ -424,7 +394,7 @@ npm run dev
 | Layer | Tool | Focus |
 |-------|------|-------|
 | Backend unit | pytest | `test_aggregation.py`, `test_budget_calc.py`, `test_recurring.py`, `test_categories.py`, `test_ai_cache.py`, `test_csv.py` |
-| Backend integration | pytest + testcontainers | API endpoint contracts, DB migrations |
+| Backend integration | pytest + Neon test database | API endpoint contracts, DB migrations |
 | Frontend unit | Vitest + React Testing Library | Hooks, utils, formatters |
 | Frontend E2E | Playwright | Critical user flows (add transaction, set budget, ask flux) |
 

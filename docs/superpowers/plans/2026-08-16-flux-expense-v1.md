@@ -58,7 +58,7 @@ frontend/
     utils/format.ts, utils/chartColors.ts
     components/ui/*, components/layout/*, components/charts/*, components/transactions/*, components/budgets/*, components/dashboard/*, components/ai/*
     pages/Dashboard.tsx, Transactions.tsx, Budgets.tsx, AskFlux.tsx, Settings.tsx
-.env.example, docker-compose.yml, README.md, .gitignore (add backend/uploads/)
+.env.example, README.md, .gitignore (add backend/uploads/)
 ```
 
 ---
@@ -74,7 +74,6 @@ frontend/
 - Create: `backend/app/__init__.py`
 - Create: `backend/.env` (from `.env.example`, with real `ANTHROPIC_API_KEY` placeholder)
 - Create: `.env.example` (root)
-- Create: `docker-compose.yml` (root)
 
 **Interfaces:**
 - Produces: `app.config.get_settings()` → Settings (pydantic-settings), `app.database.engine`, `app.database.Base` (DeclarativeBase), `app.database.get_session()` async generator, `app.database.SessionLocal`.
@@ -115,7 +114,7 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 
 class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_file=".env", extra="ignore")
-    database_url: str = "postgresql+asyncpg://flux:flux@localhost:5432/flux_expense"
+    database_url: str = ""  # Neon connection string, from backend/.env
     anthropic_api_key: str = ""
     receipts_dir: str = "./uploads/receipts"
     default_user_id: str = "00000000-0000-0000-0000-000000000001"
@@ -144,9 +143,9 @@ async def get_session() -> AsyncSession:
         yield session
 ```
 
-- [ ] **Step 4: Write `.env.example` (root)** and **`docker-compose.yml`** per spec Section 7.1/7.2 (copy verbatim).
+- [ ] **Step 4: Write `.env.example` (root)** per spec Section 7.2, and create the Neon databases per Section 7.1.
 - [ ] **Step 5: Add `backend/uploads/` to `.gitignore`** (append `backend/uploads/`).
-- [ ] **Step 6: Commit** `git add backend/pyproject.toml backend/app/config.py backend/app/database.py backend/app/__init__.py .env.example docker-compose.yml .gitignore && git commit -m "chore: backend scaffolding, config, db engine, docker-compose"`
+- [ ] **Step 6: Commit** `git add backend/pyproject.toml backend/app/config.py backend/app/database.py backend/app/__init__.py .env.example .gitignore && git commit -m "chore: backend scaffolding, config, db engine"`
 
 ### Task 0.2: FastAPI app factory + health route
 
@@ -308,7 +307,7 @@ def downgrade():
     op.drop_table("users")
 ```
 
-- [ ] **Step 2: Run `docker compose up -d` then `cd backend && uv run alembic upgrade head`.** Verify `SELECT count(*) FROM categories;` = 11 and `SELECT id FROM users;` = the constant.
+- [ ] **Step 2: Run `cd backend && alembic upgrade head` (against the Neon database).** Verify `SELECT count(*) FROM categories;` = 11 and `SELECT id FROM users;` = the constant.
 - [ ] **Step 3: Commit** `git commit -m "feat: seed migration with explicit user id and default categories"`
 
 ### Task 0.5: Frontend project scaffold
@@ -1227,7 +1226,7 @@ async def ask_flux(db, user_id, question, month, year):
 **Files:**
 - Create/Modify: `README.md` (root)
 
-- [ ] **Step 1: Write `README.md`** with setup (docker compose, backend uv/pytest, frontend npm), API base URL, env vars, run instructions, test commands — per spec Section 7.
+- [ ] **Step 1: Write `README.md`** with setup (Neon database, backend pip/pytest, frontend npm), API base URL, env vars, run instructions, test commands — per spec Section 7.
 - [ ] **Step 2: Run full backend suite `cd backend && uv run pytest` → all PASS.
 - [ ] **Step 3: Run `cd frontend && npm run build` → succeeds.
 - [ ] **Step 4: Commit** `git commit -m "docs: README with setup/run/test instructions"`
@@ -1236,7 +1235,7 @@ async def ask_flux(db, user_id, question, month, year):
 
 ## Self-Review (plan vs spec)
 
-1. **Spec coverage:** Schema ✓ (Phase 0.1/1.1, incl. CHECK constraints + dropped subcategory_id/receipt_url), folder structure ✓ (all dirs created across phases), API routes ✓ (every route from Section 3 mapped: categories, transactions+recurring-series+scope, budgets, dashboard×5, ai×2, receipts×3, import/export×3), core features ✓ (Phase 2–9), AI architecture ✓ (Phase 9, computed-then-interpret), frontend design ✓ (Phase 10.2/10.3), docker/env ✓ (0.1), testing ✓ (6 test files, math-heavy).
+1. **Spec coverage:** Schema ✓ (Phase 0.1/1.1, incl. CHECK constraints + dropped subcategory_id/receipt_url), folder structure ✓ (all dirs created across phases), API routes ✓ (every route from Section 3 mapped: categories, transactions+recurring-series+scope, budgets, dashboard×5, ai×2, receipts×3, import/export×3), core features ✓ (Phase 2–9), AI architecture ✓ (Phase 9, computed-then-interpret), frontend design ✓ (Phase 10.2/10.3), database/env ✓ (0.1), testing ✓ (6 test files, math-heavy).
 2. **Placeholder scan:** No "TBD"/"TODO". Tests contain real code. Services with real implementations shown for all critical-math tasks. Frontend tasks specify exact files + functions (no "add validation" hand-waving).
 3. **Type consistency:** `Decimal` used backend→frontend as string throughout. `User_ID = "00000000-0000-0000-0000-000000000001"` constant matches `.env.example` and migration. Recurring template definition used identically in Phase 1.1 (model), Phase 4.1 (`is_template`), Phase 3.2 (scope wiring). Budget status enum values `on_track|warning|over` match across 5.1/5.2/10.5.
 

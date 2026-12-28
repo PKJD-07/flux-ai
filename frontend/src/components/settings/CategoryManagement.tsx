@@ -13,15 +13,18 @@ interface CategoryManagementProps {
 
 interface CategoryFormData {
   name: string;
+  kind: Category['kind'];
   parent_id?: string;
 }
+
+const EMPTY_FORM: CategoryFormData = { name: '', kind: 'expense' };
 
 export function CategoryManagement({ categories, onCategoriesChange }: CategoryManagementProps) {
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [isFormOpen, setIsFormOpen] = useState(false);
   const [editingCategory, setEditingCategory] = useState<Category | null>(null);
-  const [formData, setFormData] = useState<CategoryFormData>({ name: '' });
+  const [formData, setFormData] = useState<CategoryFormData>(EMPTY_FORM);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [expandedCats, setExpandedCats] = useState<Set<string>>(new Set());
   const [showTrash, setShowTrash] = useState(false);
@@ -54,9 +57,9 @@ export function CategoryManagement({ categories, onCategoriesChange }: CategoryM
     }
     setIsSubmitting(true);
     try {
-      await categoryApi.create(formData.name.trim(), formData.parent_id || undefined);
+      await categoryApi.create(formData.name.trim(), formData.parent_id || undefined, formData.kind);
       setIsFormOpen(false);
-      setFormData({ name: '' });
+      setFormData(EMPTY_FORM);
       fetchCategories(false);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to create category');
@@ -75,7 +78,7 @@ export function CategoryManagement({ categories, onCategoriesChange }: CategoryM
       await categoryApi.update(editingCategory.id, formData.name.trim(), formData.parent_id || undefined);
       setIsFormOpen(false);
       setEditingCategory(null);
-      setFormData({ name: '' });
+      setFormData(EMPTY_FORM);
       fetchCategories(false);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to update category');
@@ -85,7 +88,7 @@ export function CategoryManagement({ categories, onCategoriesChange }: CategoryM
   };
 
   const handleDelete = async (id: string) => {
-    if (!confirm('Delete this category? Transactions using it will become uncategorized.')) return;
+    if (!confirm('Delete this category and its subcategories? Past transactions and reports keep them. Budgets from this month onward are removed, and recurring payments using them are paused.')) return;
     setIsLoading(true);
     try {
       await categoryApi.delete(id);
@@ -111,13 +114,17 @@ export function CategoryManagement({ categories, onCategoriesChange }: CategoryM
 
   const handleEdit = (category: Category) => {
     setEditingCategory(category);
-    setFormData({ name: category.name, parent_id: category.parent_category_id });
+    setFormData({
+      name: category.name,
+      kind: category.kind,
+      parent_id: category.parent_category_id ?? undefined,
+    });
     setIsFormOpen(true);
   };
 
   const handleNewCategory = () => {
     setEditingCategory(null);
-    setFormData({ name: '' });
+    setFormData(EMPTY_FORM);
     setIsFormOpen(true);
   };
 
@@ -131,7 +138,8 @@ export function CategoryManagement({ categories, onCategoriesChange }: CategoryM
   };
 
   const getChildCategories = (parentId?: string) =>
-    categories.filter(c => c.parent_category_id === parentId);
+    // The API sends null for "no parent", so treat null and undefined the same
+    categories.filter(c => (c.parent_category_id ?? undefined) === parentId);
 
   const renderCategory = (category: Category, depth = 0) => {
     const children = getChildCategories(category.id);
@@ -144,17 +152,17 @@ export function CategoryManagement({ categories, onCategoriesChange }: CategoryM
         <motion.div
           initial={{ opacity: 0, x: -10 }}
           animate={{ opacity: 1, x: 0 }}
-          className={`flex items-center gap-3 p-3 rounded-lg border transition-colors ${
+          className={`flex items-center gap-3 p-3 rounded-2xl border transition-colors ${
             isDeleted
-              ? 'border-red-200 dark:border-red-800 bg-red-50 dark:bg-red-900/10'
-              : 'border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800 hover:bg-gray-50 dark:hover:bg-gray-700/50'
+              ? 'border-line-em bg-critical-soft'
+              : 'border-line bg-surface hover:bg-surface-hi'
           }`}
           style={{ marginLeft: `${depth * 24}px` }}
         >
           {hasChildren ? (
             <button
               onClick={() => toggleExpand(category.id)}
-              className="p-1 text-gray-400 hover:text-gray-600 dark:hover:text-gray-300"
+              className="p-1 text-muted hover:text-ink-2"
               aria-label={isExpanded ? 'Collapse' : 'Expand'}
             >
               {isExpanded ? <ChevronDown className="w-4 h-4" /> : <ChevronRight className="w-4 h-4" />}
@@ -164,19 +172,24 @@ export function CategoryManagement({ categories, onCategoriesChange }: CategoryM
           )}
 
           <div className="flex-1 min-w-0">
-            <div className="flex items-center gap-2">
-              <h4 className={`font-medium truncate ${
-                isDeleted ? 'text-red-700 dark:text-red-400 line-through' : 'text-gray-900 dark:text-gray-100'
+            <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+              <h4 className={`font-medium break-words min-w-0 ${
+                isDeleted ? 'text-critical line-through' : 'text-ink'
               }`}>
                 {category.name}
               </h4>
+              {category.kind === 'income' && (
+                <span className="px-2 py-0.5 text-xs bg-income-soft text-income rounded-full">
+                  Income
+                </span>
+              )}
               {category.is_default && (
-                <span className="px-2 py-0.5 text-xs bg-gray-100 dark:bg-gray-700 text-gray-600 dark:text-gray-400 rounded">
+                <span className="px-2 py-0.5 text-xs bg-surface-el text-ink-2 rounded-full">
                   Default
                 </span>
               )}
               {category.is_custom && !category.is_default && (
-                <span className="px-2 py-0.5 text-xs bg-blue-50 dark:bg-blue-900/30 text-blue-700 dark:text-blue-300 rounded">
+                <span className="px-2 py-0.5 text-xs bg-surface-el text-ink-2 rounded-full">
                   Custom
                 </span>
               )}
@@ -192,7 +205,7 @@ export function CategoryManagement({ categories, onCategoriesChange }: CategoryM
                 disabled={isLoading}
                 title="Restore"
               >
-                <RotateCcw className="w-4 h-4 text-green-500" />
+                <RotateCcw className="w-4 h-4 text-income" />
               </Button>
             ) : (
               <>
@@ -203,7 +216,7 @@ export function CategoryManagement({ categories, onCategoriesChange }: CategoryM
                   disabled={isLoading}
                   title="Edit"
                 >
-                  <Edit className="w-4 h-4 text-indigo-500" />
+                  <Edit className="w-4 h-4 text-ink-2" />
                 </Button>
                 <Button
                   variant="ghost"
@@ -212,7 +225,7 @@ export function CategoryManagement({ categories, onCategoriesChange }: CategoryM
                   disabled={isLoading}
                   title="Delete"
                 >
-                  <Trash2 className="w-4 h-4 text-red-500" />
+                  <Trash2 className="w-4 h-4 text-critical" />
                 </Button>
               </>
             )}
@@ -235,20 +248,20 @@ export function CategoryManagement({ categories, onCategoriesChange }: CategoryM
       <motion.div
         initial={{ opacity: 0, y: 10 }}
         animate={{ opacity: 1, y: 0 }}
-        className="flex items-center justify-between"
+        className="flex flex-wrap items-center justify-between gap-3"
       >
         <div>
-          <h3 className="text-lg font-semibold text-gray-900 dark:text-gray-100">
-            {showTrash ? 'Trashed Categories' : 'Categories'}
+          <h3 className="text-lg font-semibold text-ink">
+            {showTrash ? 'Trashed categories' : 'Categories'}
           </h3>
-          <p className="text-sm text-gray-500 dark:text-gray-400 mt-1">
-            {showTrash ? 'Restore or permanently delete categories' : 'Manage your expense categories'}
+          <p className="text-sm text-muted mt-1">
+            {showTrash ? 'Restore deleted categories' : 'Manage your income and expense categories'}
           </p>
         </div>
         <div className="flex items-center gap-2">
           {!showTrash && (
             <Button onClick={handleNewCategory} leftIcon={<Plus className="w-4 h-4" />}>
-              New Category
+              New category
             </Button>
           )}
           <Button
@@ -256,7 +269,7 @@ export function CategoryManagement({ categories, onCategoriesChange }: CategoryM
             onClick={() => setShowTrash(!showTrash)}
             leftIcon={showTrash ? <RotateCcw className="w-4 h-4" /> : <Trash2 className="w-4 h-4" />}
           >
-            {showTrash ? 'Back to Active' : 'View Trash'}
+            {showTrash ? 'Back to active' : 'View trash'}
           </Button>
         </div>
       </motion.div>
@@ -265,10 +278,10 @@ export function CategoryManagement({ categories, onCategoriesChange }: CategoryM
         <motion.div
           initial={{ opacity: 0, y: -10 }}
           animate={{ opacity: 1, y: 0 }}
-          className="bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-800 text-red-700 dark:text-red-300 px-4 py-3 rounded-lg flex items-center justify-between"
+          className="bg-critical-soft border border-line-em text-critical px-4 py-3 rounded-2xl flex items-center justify-between"
         >
           <span>{error}</span>
-          <button onClick={() => setError(null)} className="text-red-500 hover:text-red-700">
+          <button onClick={() => setError(null)} className="text-critical hover:text-critical">
             <X className="w-4 h-4" />
           </button>
         </motion.div>
@@ -284,8 +297,8 @@ export function CategoryManagement({ categories, onCategoriesChange }: CategoryM
               transition={{ delay: i * 0.05 }}
               className="animate-pulse"
             >
-              <div className="bg-white dark:bg-gray-800 rounded-lg p-3 border border-gray-200 dark:border-gray-700">
-                <div className="h-5 bg-gray-200 dark:bg-gray-700 rounded w-40" />
+              <div className="bg-surface rounded-2xl p-3">
+                <div className="h-5 bg-surface-hi rounded w-40" />
               </div>
             </motion.div>
           ))}
@@ -294,15 +307,15 @@ export function CategoryManagement({ categories, onCategoriesChange }: CategoryM
         <motion.div
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
-          className="text-center py-12 bg-white dark:bg-gray-800 rounded-xl border border-gray-200 dark:border-gray-700"
+          className="text-center py-12 bg-surface rounded-3xl"
         >
-          <p className="text-gray-500 dark:text-gray-400">
+          <p className="text-muted">
             {showTrash ? 'No trashed categories' : 'No categories found'}
           </p>
           {!showTrash && (
-            <Button variant="outline" className="mt-4" onClick={handleNewCategory}>
+            <Button variant="surface" className="mt-4" onClick={handleNewCategory}>
               <Plus className="w-4 h-4 mr-2" />
-              Create First Category
+              Create first category
             </Button>
           )}
         </motion.div>
@@ -316,10 +329,10 @@ export function CategoryManagement({ categories, onCategoriesChange }: CategoryM
         </motion.div>
       )}
 
-      <Modal isOpen={isFormOpen} onClose={() => setIsFormOpen(false)} title={editingCategory ? 'Edit Category' : 'New Category'}>
+      <Modal isOpen={isFormOpen} onClose={() => setIsFormOpen(false)} title={editingCategory ? 'Edit category' : 'New category'}>
         <div className="space-y-4">
           <div>
-            <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
+            <label className="block text-sm font-medium text-ink-2 mb-1">
               Name *
             </label>
             <input
@@ -327,23 +340,41 @@ export function CategoryManagement({ categories, onCategoriesChange }: CategoryM
               value={formData.name}
               onChange={(e) => setFormData({ ...formData, name: e.target.value })}
               placeholder="e.g., Groceries"
-              className="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-800 text-gray-900 dark:text-gray-100 focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500"
+              className="w-full px-3 py-2 border border-line-em rounded-xl bg-surface text-ink"
               autoFocus
             />
           </div>
 
           <div>
-            <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
+            <label className="block text-sm font-medium text-ink-2 mb-1">
+              Type
+            </label>
+            {/* Fixed after creation: past transactions depend on it */}
+            <select
+              value={formData.kind}
+              disabled={!!editingCategory}
+              onChange={(e) =>
+                setFormData({ ...formData, kind: e.target.value as Category['kind'], parent_id: undefined })
+              }
+              className="w-full px-3 py-2 border border-line-em rounded-xl bg-surface text-ink disabled:opacity-60"
+            >
+              <option value="expense">Expense</option>
+              <option value="income">Income</option>
+            </select>
+          </div>
+
+          <div>
+            <label className="block text-sm font-medium text-ink-2 mb-1">
               Parent Category (optional)
             </label>
             <select
               value={formData.parent_id || ''}
               onChange={(e) => setFormData({ ...formData, parent_id: e.target.value || undefined })}
-              className="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-800 text-gray-900 dark:text-gray-100 focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500"
+              className="w-full px-3 py-2 border border-line-em rounded-xl bg-surface text-ink"
             >
               <option value="">None (Top-level)</option>
               {getChildCategories(undefined)
-                .filter(c => !editingCategory || c.id !== editingCategory.id)
+                .filter(c => c.kind === formData.kind && c.id !== editingCategory?.id)
                 .map(c => (
                   <option key={c.id} value={c.id}>{c.name}</option>
                 ))}
@@ -351,7 +382,7 @@ export function CategoryManagement({ categories, onCategoriesChange }: CategoryM
           </div>
 
           {error && (
-            <p className="text-sm text-red-600 dark:text-red-400">{error}</p>
+            <p className="text-sm text-critical">{error}</p>
           )}
 
           <div className="flex justify-end gap-2">

@@ -1,4 +1,4 @@
-import { ReactNode, useEffect, useRef } from 'react';
+import { ReactNode, useEffect, useId, useRef } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { X } from 'lucide-react';
 
@@ -28,6 +28,7 @@ export function Modal({
   className = '',
   showCloseButton = true,
 }: ModalProps) {
+  const titleId = useId();
   const previousActiveElement = useRef<HTMLElement | null>(null);
   const modalRef = useRef<HTMLDivElement>(null);
   const closeButtonRef = useRef<HTMLButtonElement>(null);
@@ -95,24 +96,27 @@ export function Modal({
           <div className="flex min-h-full items-center justify-center p-4">
             <motion.div
               ref={modalRef}
-              initial={{ opacity: 0, scale: 0.95, y: 20 }}
-              animate={{ opacity: 1, scale: 1, y: 0 }}
-              exit={{ opacity: 0, scale: 0.95, y: 20 }}
-              transition={{ duration: 0.2 }}
-              className={`w-full bg-white dark:bg-gray-800 rounded-xl shadow-xl ${sizeClasses[size]} ${className}`}
+              initial={{ opacity: 0, scale: 0.98 }}
+              animate={{ opacity: 1, scale: 1 }}
+              exit={{ opacity: 0, scale: 0.98 }}
+              transition={{ duration: 0.18, ease: 'easeOut' }}
+              role="dialog"
+              aria-modal="true"
+              aria-labelledby={title ? titleId : undefined}
+              className={`relative w-full glass border border-line rounded-3xl shadow-xl ${sizeClasses[size]} ${className}`}
               onClick={(e) => e.stopPropagation()}
               tabIndex={-1}
             >
               {(title || showCloseButton) && (
-                <div className="flex items-center justify-between p-4 border-b border-gray-200 dark:border-gray-700">
+                <div className="flex items-center justify-between p-4 border-b border-line">
                   {title && (
-                    <h2 className="text-lg font-semibold text-gray-900 dark:text-gray-100">{title}</h2>
+                    <h2 id={titleId} className="text-lg font-semibold text-ink">{title}</h2>
                   )}
                   {showCloseButton && (
                     <button
                       ref={closeButtonRef}
                       onClick={onClose}
-                      className="p-1 text-gray-400 hover:text-gray-600 dark:hover:text-gray-300 rounded-lg hover:bg-gray-100 dark:hover:bg-gray-700 transition-colors"
+                      className="ml-auto p-1 text-muted hover:text-ink rounded-lg hover:bg-surface-hi transition-colors"
                       aria-label="Close"
                     >
                       <X className="w-5 h-5" />

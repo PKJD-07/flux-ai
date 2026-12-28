@@ -1,24 +1,103 @@
+"""One OpenAI-compatible client for whichever AI provider is set, and the answer cache."""
 import hashlib
 import json
+import logging
 from datetime import datetime, timedelta, timezone
-from sqlalchemy import select
-from sqlalchemy.ext.asyncio import AsyncSession
 
-from openai import AsyncOpenAI
+from openai import APIConnectionError, APIStatusError, AsyncOpenAI, InternalServerError
+from sqlalchemy import select, delete
+from sqlalchemy.dialects.postgresql import insert
+from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.config import get_settings
 from app.models.ai_cache import AIInsightCache
-from app.services.aggregation import (
-    get_monthly_summary,
-    get_spending_by_category,
-    get_spending_by_top_category,
-)
-from app.services.budgets import compute_budget_progress
+from app.models.user import User
+from app.services.auth import DEMO_SUB
+
+logger = logging.getLogger(__name__)
+
+# provider: (base URL, model), used when AI_BASE_URL or AI_MODEL is left blank
+PROVIDERS = {
+    "groq": ("https://api.groq.com/openai/v1", "openai/gpt-oss-120b"),
+    "gemini": ("https://generativelanguage.googleapis.com/v1beta/openai/", "gemini-3.5-flash-lite"),
+}
+TIMEOUT_SECONDS = 15
+MAX_TOKENS = 1500  # reasoning models spend some of this before they answer
+
+LIMIT_MESSAGE = "The AI service has reached its limit for now. Try again in a little while."
+UNAVAILABLE_MESSAGE = "The AI service is not answering right now."
+NOT_SET_UP_MESSAGE = "AI answers are not switched on."
 
 
-def _cache_key(user_id: str, query_type: str, params: dict) -> tuple[str, str, str]:
-    h = hashlib.sha256(json.dumps(params, sort_keys=True).encode()).hexdigest()
-    return user_id, query_type, h
+class AIUnavailable(Exception):
+    """The provider could not give an answer. The message is safe to show."""
+
+    def __init__(self, message: str = UNAVAILABLE_MESSAGE):
+        super().__init__(message)
+        self.message = message
+
+
+def provider_config() -> tuple[str, str]:
+    """(base URL, model) in use."""
+    settings = get_settings()
+    base_url, model = PROVIDERS.get(settings.ai_provider.strip().lower(), ("", ""))
+    return settings.ai_base_url or base_url, settings.ai_model or model
+
+
+async def ai_available(db: AsyncSession, user_id: str) -> bool:
+    """Whether this user's figures may be sent to the provider at all."""
+    settings = get_settings()
+    base_url, model = provider_config()
+    if not settings.ai_api_key or not base_url or not model:
+        return False
+    # Judged by the address too, so a Google URL under another name is still covered
+    google = settings.ai_provider.strip().lower() == "gemini" or "googleapis.com" in base_url
+    if google and not settings.ai_gemini_paid:
+        return await db.scalar(select(User.google_sub).where(User.id == user_id)) == DEMO_SUB
+    return True
+
+
+async def complete(messages: list[dict], before_retry=None) -> str:
+    """One answer from the provider, retried once if it timed out or the server failed.
+
+    `before_retry` is awaited before the second request and can refuse it by returning False.
+    """
+    settings = get_settings()
+    base_url, model = provider_config()
+    # The client's own retries are off, so that each request we make can be counted
+    client = AsyncOpenAI(api_key=settings.ai_api_key, base_url=base_url, max_retries=0, timeout=TIMEOUT_SECONDS)
+    extra = {}
+    if "gpt-oss" in model or model.startswith("gemini"):
+        extra["reasoning_effort"] = "low"  # other models reject this setting
+
+    try:
+        for attempt in (1, 2):
+            try:
+                response = await client.chat.completions.create(
+                    model=model, messages=messages, max_tokens=MAX_TOKENS, **extra
+                )
+                choice = response.choices[0]
+                answer = (choice.message.content or "").strip()
+                if not answer or getattr(choice, "finish_reason", None) == "length":  # cut off
+                    raise AIUnavailable()
+                return answer
+            except (APIConnectionError, InternalServerError) as error:  # a timeout is a connection error
+                # Only the kind of error: its message can repeat what was sent
+                logger.warning("AI request failed: %s", type(error).__name__)
+                if attempt == 2 or (before_retry and not await before_retry()):
+                    raise AIUnavailable() from None
+            except APIStatusError as error:
+                logger.warning("AI request refused: status %s", error.status_code)
+                if error.status_code in (413, 429):  # too large, or too many
+                    raise AIUnavailable(LIMIT_MESSAGE) from None
+                raise AIUnavailable() from None
+            except AIUnavailable:
+                raise
+            except Exception as error:  # an odd reply must not break the page
+                logger.warning("AI request failed: %s", type(error).__name__)
+                raise AIUnavailable() from None
+    finally:
+        await client.close()
 
 
 async def get_cached_or_compute(
@@ -27,8 +106,8 @@ async def get_cached_or_compute(
     query_type: str,
     params: dict,
     compute_fn,
-) -> str:
-    _, _, h = _cache_key(user_id, query_type, params)
+):
+    h = hashlib.sha256(json.dumps(params, sort_keys=True).encode()).hexdigest()
 
     row = (
         await db.execute(
@@ -36,175 +115,34 @@ async def get_cached_or_compute(
                 AIInsightCache.user_id == user_id,
                 AIInsightCache.query_type == query_type,
                 AIInsightCache.query_hash == h,
-                AIInsightCache.expires_at > datetime.now(timezone.utc),
             )
         )
     ).scalar_one_or_none()
 
-    if row:
-        return row.response_text
+    if row and row.expires_at > datetime.now(timezone.utc):
+        return json.loads(row.response_text)
 
-    text = await compute_fn()
+    result = await compute_fn()  # an error raises here, so it is never cached
 
-    cache = AIInsightCache(
-        user_id=user_id,
-        query_type=query_type,
-        query_hash=h,
-        response_text=text,
-        data_snapshot=params,
-        expires_at=datetime.now(timezone.utc) + timedelta(days=1),
+    # Changed data makes a new key, so clear out entries that have run out
+    await db.execute(
+        delete(AIInsightCache).where(
+            AIInsightCache.user_id == user_id,
+            AIInsightCache.query_hash != h,
+            AIInsightCache.expires_at < datetime.now(timezone.utc),
+        )
     )
-    db.add(cache)
-    await db.flush()
 
-    return text
-
-
-async def ask_flux(
-    db: AsyncSession,
-    user_id: str,
-    question: str,
-    month: int,
-    year: int,
-) -> str:
-    summary = await get_monthly_summary(db, user_id, month, year)
-    by_cat = await get_spending_by_category(db, user_id, month, year)
-
-    snapshot = {
-        "summary": {k: str(v) for k, v in summary.items()},
-        "by_category": [
-            {"category": r["category"], "total": str(r["total"])} for r in by_cat
-        ],
+    # Two requests can get here together, so insert or overwrite in one statement
+    entry = {
+        "response_text": json.dumps(result),
+        "data_snapshot": params,
+        "expires_at": datetime.now(timezone.utc) + timedelta(days=1),
     }
-
-    async def _call():
-        settings = get_settings()
-        if not settings.groq_api_key:
-            return "AI service not configured. Please set GROQ_API_KEY."
-
-        client = AsyncOpenAI(
-            api_key=settings.groq_api_key,
-            base_url="https://api.groq.com/openai/v1",
-        )
-        resp = await client.chat.completions.create(
-            model="llama-3.3-70b-versatile",
-            max_tokens=512,
-            messages=[
-                {
-                    "role": "system",
-                    "content": (
-                        "You are Flux, a personal-finance assistant. "
-                        "You receive PRE-COMPUTED numbers only. Never do arithmetic. "
-                        "Phrase a concise natural-language answer."
-                    ),
-                },
-                {
-                    "role": "user",
-                    "content": f"Question: {question}\nComputed data (JSON): {json.dumps(snapshot)}",
-                },
-            ],
-        )
-        return resp.choices[0].message.content
-
-    return await get_cached_or_compute(
-        db, user_id, "ask", {"q": question, "m": month, "y": year}, _call
+    await db.execute(
+        insert(AIInsightCache)
+        .values(user_id=user_id, query_type=query_type, query_hash=h, **entry)
+        .on_conflict_do_update(constraint="uq_ai_cache_user_type_hash", set_=entry)
     )
 
-
-async def get_insights(
-    db: AsyncSession,
-    user_id: str,
-    month: int,
-    year: int,
-) -> list[dict]:
-    async def _compute():
-        insights = []
-
-        # 1. Spending insight - top category
-        by_cat = await get_spending_by_category(db, user_id, month, year)
-        if by_cat:
-            top = max(by_cat, key=lambda x: x["total"])
-            insights.append(
-                {
-                    "type": "spending",
-                    "title": f"Top spending: {top['category']}",
-                    "description": f"You spent {top['total']} on {top['category']} this month.",
-                    "data": {"category": top["category"], "amount": str(top["total"])},
-                }
-            )
-
-        # 2. Budget warning insight
-        budgets = await compute_budget_progress(db, user_id, month, year)
-        for b in budgets:
-            if b["status"] in ("warning", "over"):
-                spent_pct = (
-                    float(b["spent"]) / float(b["monthly_limit"]) * 100
-                    if b["monthly_limit"] > 0
-                    else 0
-                )
-                insights.append(
-                    {
-                        "type": "budget_warning",
-                        "title": f"Budget {'exceeded' if b['status'] == 'over' else 'near limit'}: {b['category_id']}",
-                        "description": f"You've spent {spent_pct:.0f}% of your {b['monthly_limit']} budget.",
-                        "data": {
-                            "category_id": b["category_id"],
-                            "spent": str(b["spent"]),
-                            "limit": str(b["monthly_limit"]),
-                            "status": b["status"],
-                        },
-                    }
-                )
-
-        # 3. Positive insight - savings rate
-        summary = await get_monthly_summary(db, user_id, month, year)
-        if summary["savings_rate"] > 0.2:
-            insights.append(
-                {
-                    "type": "positive",
-                    "title": "Great savings rate!",
-                    "description": f"You saved {summary['savings_rate'] * 100:.0f}% of your income this month.",
-                    "data": {
-                        "savings_rate": str(summary["savings_rate"]),
-                        "savings": str(summary["savings"]),
-                    },
-                }
-            )
-
-        # Now phrase each insight through Groq
-        settings = get_settings()
-        if not settings.groq_api_key:
-            return [
-                {**insight, "description": insight["description"]}
-                for insight in insights
-            ]
-
-        client = AsyncOpenAI(
-            api_key=settings.groq_api_key,
-            base_url="https://api.groq.com/openai/v1",
-        )
-        phrased = []
-
-        for insight in insights:
-            resp = await client.chat.completions.create(
-                model="llama-3.3-70b-versatile",
-                max_tokens=256,
-                messages=[
-                    {
-                        "role": "system",
-                        "content": (
-                            "You are Flux, a personal-finance assistant. "
-                            "Rephrase this insight in a friendly, conversational tone. "
-                            "Keep it under 2 sentences."
-                        ),
-                    },
-                    {"role": "user", "content": insight["description"]},
-                ],
-            )
-            phrased.append({**insight, "description": resp.choices[0].message.content})
-
-        return phrased
-
-    return await get_cached_or_compute(
-        db, user_id, "insights", {"m": month, "y": year}, _compute
-    )
+    return result

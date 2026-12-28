@@ -6,9 +6,11 @@ from datetime import datetime
 from pydantic import BaseModel, ConfigDict, field_validator, Field
 from typing import Optional
 
+from app.schemas.common import UUIDStr
+
 
 class BudgetCreate(BaseModel):
-    category_id: str
+    category_id: UUIDStr
     monthly_limit: Decimal = Field(ge=0)
     month: int
     year: int

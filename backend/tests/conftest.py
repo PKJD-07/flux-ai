@@ -1,28 +1,145 @@
+import os
+import subprocess
+import sys
+from pathlib import Path
+from types import SimpleNamespace
+
+import httpx
 import pytest
 import pytest_asyncio
-from sqlalchemy.ext.asyncio import create_async_engine, async_sessionmaker, AsyncSession
-from app.database import Base
-from app.config import get_settings
+from sqlalchemy import select, text
 
-settings = get_settings()
+from tests.guard import checked_test_url
 
-test_engine = create_async_engine(settings.database_url, echo=False)
-TestSessionLocal = async_sessionmaker(test_engine, class_=AsyncSession, expire_on_commit=False)
+BACKEND_DIR = Path(__file__).resolve().parents[1]
+USER_ID = "00000000-0000-0000-0000-000000000001"
+
+# Tests drop every table, so they only ever run against a test database
+try:
+    test_url = checked_test_url()
+except ValueError as error:
+    raise pytest.UsageError(str(error))
+
+# Point the whole app at the test database before the engine is created
+os.environ["DATABASE_URL"] = test_url
+os.environ["AI_API_KEY"] = ""  # no real AI calls from tests
+os.environ["AI_PROVIDER"] = "groq"
+os.environ["AI_BASE_URL"] = ""
+os.environ["AI_MODEL"] = ""
+os.environ["AI_GEMINI_PAID"] = "false"
+os.environ["SENTRY_DSN"] = ""  # no error reports from tests
+# Fixed settings, so the tests do not depend on what is in backend/.env
+os.environ["APP_ENV"] = "development"
+os.environ["JWT_SECRET"] = "test-only-secret-that-is-long-enough-to-use"
+os.environ["GOOGLE_CLIENT_ID"] = "test-client.apps.googleusercontent.com"
+os.environ["FRONTEND_ORIGINS"] = "http://localhost:5173"
+os.environ["RECEIPTS_ENABLED"] = "false"
+os.environ["AI_USER_DAILY_LIMIT"] = "20"
+os.environ["AI_APP_DAILY_LIMIT"] = "150"
+
+from app.database import SessionLocal, engine  # noqa: E402
+
+ORIGIN = "http://localhost:5173"
+
+
+async def add_missing_categories():
+    """The user seeded by the old migration lacks the newer default categories."""
+    from app.models.category import Category
+    from app.services.auth import EXPENSE_CATEGORIES, INCOME_CATEGORIES
+
+    async with SessionLocal() as db:
+        have = set((await db.execute(select(Category.name).where(Category.user_id == USER_ID))).scalars())
+        for kind, names in (("expense", EXPENSE_CATEGORIES), ("income", INCOME_CATEGORIES)):
+            for name in set(names) - have:
+                db.add(Category(user_id=USER_ID, name=name, kind=kind, is_default=True))
+        await db.commit()
 
 
 @pytest_asyncio.fixture(scope="session")
 async def db_engine():
-    async with test_engine.begin() as conn:
-        await conn.run_sync(Base.metadata.create_all)
-    yield test_engine
-    async with test_engine.begin() as conn:
-        await conn.run_sync(Base.metadata.drop_all)
-    await test_engine.dispose()
+    async with engine.begin() as conn:
+        await conn.execute(text("DROP SCHEMA public CASCADE"))
+        await conn.execute(text("CREATE SCHEMA public"))
+    await engine.dispose()
+    subprocess.run([sys.executable, "-m", "alembic", "upgrade", "head"], cwd=BACKEND_DIR, check=True)
+    await add_missing_categories()
+    yield engine
+    await engine.dispose()
+
+
+@pytest_asyncio.fixture(autouse=True)
+async def clean_database(db_engine):
+    """Put the database back to its freshly migrated state after each test."""
+    from app.api.auth import sign_in_attempts
+
+    sign_in_attempts.clear()
+    yield
+    async with db_engine.begin() as conn:
+        for statement in (
+            "DELETE FROM ai_usage",
+            "DELETE FROM ai_insight_cache",
+            "DELETE FROM receipts",
+            "DELETE FROM transactions",
+            "DELETE FROM budgets",
+            "DELETE FROM goal_contributions",
+            "DELETE FROM goals",
+            "DELETE FROM transfers",
+            "DELETE FROM accounts",
+            "DELETE FROM lessons_done",
+            f"DELETE FROM categories WHERE is_custom OR user_id <> '{USER_ID}'",
+            "UPDATE categories SET deleted_at = NULL",
+            # A migration test can reset this
+            "UPDATE categories SET kind = 'income' WHERE name IN ('Salary', 'Freelance', 'Allowance', 'Other income')",
+            f"DELETE FROM users WHERE id <> '{USER_ID}'",
+            "UPDATE users SET session_version = 0",
+        ):
+            await conn.execute(text(statement))
+
+
+@pytest_asyncio.fixture
+async def make_client(db_engine):
+    """A client signed in as a user, or signed out when user_id is None."""
+    from app.main import app
+    from app.services.auth import SESSION_COOKIE, create_session_token
+
+    clients = []
+
+    def _make(user_id=USER_ID, origin=ORIGIN, **transport_options):
+        cookies = {}
+        if user_id:
+            token = create_session_token(SimpleNamespace(id=user_id, session_version=0))
+            cookies[SESSION_COOKIE] = token
+        client = httpx.AsyncClient(
+            transport=httpx.ASGITransport(app=app, **transport_options),
+            base_url="http://test/api/v1",
+            cookies=cookies,
+            headers={"Origin": origin} if origin else {},
+        )
+        clients.append(client)
+        return client
+
+    yield _make
+    for client in clients:
+        await client.aclose()
+
+
+@pytest_asyncio.fixture
+async def client(make_client):
+    return make_client()
+
+
+@pytest.fixture
+def set_today(monkeypatch):
+    """Freeze "today" (India) for code that reads it through app.dates."""
+    def _set(day):
+        monkeypatch.setattr("app.dates.today_ist", lambda: day)
+
+    return _set
 
 
 @pytest_asyncio.fixture
 async def db(db_engine):
-    async with TestSessionLocal() as session:
+    async with SessionLocal() as session:
         yield session
         await session.rollback()
 
@@ -30,27 +147,9 @@ async def db(db_engine):
 @pytest_asyncio.fixture
 async def seeded_categories(db):
     from app.models.category import Category
-    from app.models.user import User
 
-    user_id = "00000000-0000-0000-0000-000000000001"
-    # Ensure user exists
-    user = await db.get(User, user_id)
-    if not user:
-        user = User(id=user_id, email="user@local", name="User")
-        db.add(user)
-        await db.flush()
-
-    default_names = [
-        "Food", "Transport", "Shopping", "Entertainment", "Bills",
-        "Education", "Health", "Travel", "Subscriptions", "Personal", "Other",
-    ]
-    cats = {}
-    for name in default_names:
-        cat = Category(user_id=user_id, name=name, is_default=True)
-        db.add(cat)
-        await db.flush()
-        cats[name] = cat
-    return cats
+    rows = await db.execute(select(Category).where(Category.user_id == USER_ID))
+    return {c.name: c for c in rows.scalars()}
 
 
 @pytest_asyncio.fixture
@@ -59,7 +158,7 @@ async def make_budget(db):
 
     async def _make(category_id, limit=1000, month=8, year=2026):
         b = Budget(
-            user_id="00000000-0000-0000-0000-000000000001",
+            user_id=USER_ID,
             category_id=category_id,
             monthly_limit=limit,
             month=month,

@@ -46,9 +46,9 @@ export const BUDGET_STATUS_COLORS = {
 };
 
 export const BUDGET_STATUS_LABELS = {
-  on_track: 'On Track',
-  warning: 'Near Limit',
-  over: 'Over Budget',
+  on_track: 'Safe',
+  warning: 'Warning',
+  over: 'Exceeded',
 };
 
 // Insight card colors

@@ -2,21 +2,135 @@
 @tailwind components;
 @tailwind utilities;
 
+/* Design tokens. Dark is the default. Every text colour is at least 4.5:1 on all four backgrounds.
+   Neutral greys, with orange as the only accent. Green and red mean money in and out. */
 :root {
-  --bg: #f9fafb;
-  --fg: #111827;
-  --card-bg: #ffffff;
-  --border: #e5e7eb;
+  color-scheme: dark;
+
+  --flux-bg: #0A0A0A;
+  --flux-surface: #161617;
+  --flux-surface-el: #1F1F21;
+  --flux-surface-hi: #29292C;
+
+  --flux-border: rgba(255, 255, 255, 0.08);
+  --flux-border-em: rgba(255, 255, 255, 0.14);
+  --flux-border-strong: rgba(255, 255, 255, 0.28);
+
+  --flux-text: #F5F5F6;
+  --flux-text-secondary: #BCBCC1;
+  --flux-text-muted: #A0A0A6;
+
+  --flux-accent: #FF6A24; /* orange text: links and the selected item */
+  --flux-accent-fill: #FF5E14; /* orange button background */
+  --flux-accent-soft: rgba(255, 94, 20, 0.14);
+  --flux-on-accent: #0A0A0A; /* text on an accent button */
+
+  --flux-income: #34C977;
+  --flux-income-soft: rgba(52, 201, 119, 0.10);
+
+  --flux-expense: #FF6470;
+  --flux-expense-soft: rgba(255, 100, 112, 0.10);
+
+  /* Not money moving, so no colour of their own */
+  --flux-savings: var(--flux-text);
+  --flux-savings-soft: var(--flux-surface-el);
+  --flux-warning: var(--flux-text-secondary);
+  --flux-warning-soft: var(--flux-surface-el);
+  --flux-ai: var(--flux-text-secondary);
+  --flux-ai-soft: var(--flux-surface-el);
+
+  /* Overspending and errors */
+  --flux-critical: #FF6470;
+  --flux-critical-soft: rgba(255, 100, 112, 0.10);
+  --flux-critical-fill: #C8202F; /* danger button background */
 }
 
-:root[data-theme="dark"] {
-  --bg: #0f172a;
-  --fg: #f1f5f9;
-  --card-bg: #1e293b;
-  --border: #334155;
+:root.light {
+  color-scheme: light;
+
+  --flux-bg: #F5F5F6;
+  --flux-surface: #FFFFFF;
+  --flux-surface-el: #EFEFF1;
+  --flux-surface-hi: #E8E8EA;
+
+  --flux-border: rgba(0, 0, 0, 0.08);
+  --flux-border-em: rgba(0, 0, 0, 0.14);
+  --flux-border-strong: rgba(0, 0, 0, 0.30);
+
+  --flux-text: #171718;
+  --flux-text-secondary: #47474C;
+  --flux-text-muted: #5E5E64;
+
+  /* Darker than the button orange, so it is readable as text on white */
+  --flux-accent: #A33700;
+  --flux-accent-soft: rgba(255, 94, 20, 0.12);
+
+  --flux-income: #086B39;
+  --flux-income-soft: rgba(8, 107, 57, 0.09);
+
+  --flux-expense: #B3152A;
+  --flux-expense-soft: rgba(179, 21, 42, 0.08);
+
+  --flux-critical: #B3152A;
+  --flux-critical-soft: rgba(179, 21, 42, 0.08);
+  --flux-critical-fill: #B3152A;
 }
 
-body {
-  background-color: var(--bg);
-  color: var(--fg);
+@layer base {
+  body {
+    @apply bg-bg font-sans text-sm text-ink antialiased;
+  }
+
+  h1, h2, h3 {
+    @apply font-display;
+  }
+
+  /* Answers the moment something is pressed, without moving anything */
+  button:not(:disabled):active,
+  a.press:active {
+    opacity: 0.7;
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--flux-accent);
+    outline-offset: 2px;
+  }
+}
+
+@layer utilities {
+  /* Blur for the top bar, sidebar and dialogs only. Solid where it is not supported or not wanted. */
+  .glass {
+    background-color: var(--flux-surface);
+  }
+
+  @supports ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) and (color: color-mix(in srgb, red 50%, blue)) {
+    .glass {
+      background-color: color-mix(in srgb, var(--flux-surface) 82%, transparent);
+      -webkit-backdrop-filter: blur(20px) saturate(160%);
+      backdrop-filter: blur(20px) saturate(160%);
+    }
+  }
+
+  @media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
+    .glass {
+      background-color: var(--flux-surface);
+      -webkit-backdrop-filter: none;
+      backdrop-filter: none;
+    }
+  }
+
+  /* The browser's default scrollbar is a thick light bar, which stands out on the dark theme */
+  .scrollbar-thin {
+    scrollbar-width: thin;
+    scrollbar-color: var(--flux-border-strong) transparent;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0s !important;
+    scroll-behavior: auto !important;
+  }
 }

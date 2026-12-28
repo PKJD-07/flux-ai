@@ -1,13 +1,31 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" class="dark">
   <head>
     <meta charset="UTF-8" />
-    <link rel="icon" type="image/svg+xml" href="/vite.svg" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Flux Expense</title>
+    <title>Flux AI: see where your money goes, in rupees</title>
+    <meta name="description" content="Track income and spending in rupees, set budgets and goals, and ask questions about your money. Try the read-only demo without an account." />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <meta property="og:type" content="website" />
+    <meta property="og:title" content="Flux AI: your money, understood" />
+    <meta property="og:description" content="Income, spending, budgets and goals in rupees. Try the demo without an account." />
+    <!-- Set VITE_SITE_URL to the site's address, so other sites can fetch the picture -->
+    <meta property="og:image" content="%VITE_SITE_URL%/og.png" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <script>
+      // Apply the saved theme before the first paint. Dark unless the user chose light.
+      try {
+        var saved = JSON.parse(localStorage.getItem("flux-app-storage"));
+        if (saved.version >= 1 && saved.state.theme === "light") {
+          document.documentElement.className = "light";
+        }
+      } catch (e) {}
+    </script>
   </head>
   <body>
     <div id="root"></div>
-    <script type="module" src="/src/main.tsx"></script>
+    <script type="module" src="/src/landing/main.tsx"></script>
   </body>
 </html>

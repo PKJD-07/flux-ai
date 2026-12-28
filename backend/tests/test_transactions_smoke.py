@@ -67,7 +67,7 @@ async def test_list_transactions_filters(db, seeded_categories):
     await create_transaction(db, user_id, {
         "amount": Decimal("500.00"),
         "type": "income",
-        "category_id": food.id,
+        "category_id": seeded_categories["Salary"].id,
         "date": date(2026, 8, 20),
         "payment_method": "bank",
     })
@@ -75,7 +75,7 @@ async def test_list_transactions_filters(db, seeded_categories):
 
     # Filter by category
     result = await list_transactions(db, user_id, TransactionFilters(category_id=food.id))
-    assert len(result["rows"]) == 2
+    assert len(result["rows"]) == 1
 
     # Filter by type
     result = await list_transactions(db, user_id, TransactionFilters(type="income"))

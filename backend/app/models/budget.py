@@ -3,14 +3,14 @@ from datetime import datetime
 from sqlalchemy import String, DECIMAL, ForeignKey, CheckConstraint, SmallInteger, TIMESTAMP, func, UniqueConstraint, Index
 from sqlalchemy.orm import Mapped, mapped_column
 from sqlalchemy.dialects.postgresql import UUID
-from app.database import Base
+from app.database import Base, new_id
 
 
 class Budget(Base):
     __tablename__ = "budgets"
-    id: Mapped[str] = mapped_column(UUID(as_uuid=True), primary_key=True)
-    user_id: Mapped[str] = mapped_column(UUID(as_uuid=True), ForeignKey("users.id"), nullable=False)
-    category_id: Mapped[str] = mapped_column(UUID(as_uuid=True), ForeignKey("categories.id"), nullable=False)
+    id: Mapped[str] = mapped_column(UUID(as_uuid=False), primary_key=True, default=new_id)
+    user_id: Mapped[str] = mapped_column(UUID(as_uuid=False), ForeignKey("users.id"), nullable=False)
+    category_id: Mapped[str] = mapped_column(UUID(as_uuid=False), ForeignKey("categories.id"), nullable=False)
     monthly_limit: Mapped[decimal.Decimal] = mapped_column(DECIMAL(19, 4), nullable=False)
     month: Mapped[int] = mapped_column(SmallInteger, nullable=False)
     year: Mapped[int] = mapped_column(SmallInteger, nullable=False)
