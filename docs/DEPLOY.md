@@ -119,12 +119,15 @@ because the server accepts only the main address.
 
 ## 11. Weekly backups
 
-The **Weekly backup** workflow copies the live database every Sunday at 2 am India time,
-encrypts it, and keeps it on GitHub for 30 days.
+The **Weekly backup** workflow runs from a separate **private** repository, `flux-ai-backups`. It
+copies the live database every Sunday at 2 am India time, encrypts it, and keeps it on GitHub for
+30 days.
+
+**Backups must never run from this public repository.** Anyone signed in to GitHub could download
+the backup files, and GitHub pauses scheduled workflows in a public repository after 60 quiet days.
+Don't add the backup workflow or its secrets here, and keep `flux-ai-backups` private.
 
 Switch this on **before other people start using the app**: the privacy page says backups exist.
-Keep the repository **private**. In a public one, anyone signed in to GitHub could download the
-backup files, and GitHub pauses scheduled workflows after 60 quiet days.
 
 ### Switch it on
 
@@ -135,10 +138,11 @@ backup files, and GitHub pauses scheduled workflows after 60 quiet days.
 python -c "import secrets; print(secrets.token_urlsafe(32))"
 ```
 
-2. On GitHub: **Settings** → **Secrets and variables** → **Actions** → **New repository secret**.
-   Add `BACKUP_DATABASE_URL` (the live connection string) and `BACKUP_PASSPHRASE`.
-3. **Actions** → **Weekly backup** → **Run workflow**. When it is green, open the run and check
-   that there is a `database-backup` file at the bottom.
+2. On GitHub, in `flux-ai-backups`: **Settings** → **Secrets and variables** → **Actions** →
+   **New repository secret**. Add `BACKUP_DATABASE_URL` (the live connection string) and
+   `BACKUP_PASSPHRASE`.
+3. Still in `flux-ai-backups`: **Actions** → **Weekly backup** → **Run workflow**. When it is green,
+   open the run and check that there is a `database-backup` file at the bottom.
 
 GitHub emails you if a run fails.
 
@@ -148,7 +152,8 @@ Practise this once, into a spare branch, so you know it works.
 
 1. Install the PostgreSQL 18 **Command Line Tools** from
    [postgresql.org](https://www.postgresql.org/download/windows/). You don't need the server.
-2. Download `database-backup` from a workflow run and unzip it into the project's `backups` folder.
+2. Download `database-backup` from a workflow run in `flux-ai-backups` and unzip it into this
+   project's `backups` folder.
 3. In Neon, create a branch (**Branches** → **New branch**), add an **empty database** to it, and
    copy that database's connection string.
 4. In Command Prompt, in the project folder (use your own file name):
@@ -164,8 +169,8 @@ It prints the number of rows in each table. It refuses to write into a database 
 tables, so it cannot overwrite the live one.
 
 **If the live data is really lost:** restore into a new empty database in `flux-live`, then change
-`DATABASE_URL` in Render to it. **Also change the `BACKUP_DATABASE_URL` secret on GitHub** and run
-the workflow once, or the backups keep copying the old database.
+`DATABASE_URL` in Render to it. **Also change the `BACKUP_DATABASE_URL` secret in
+`flux-ai-backups`** and run the workflow once, or the backups keep copying the old database.
 
 To take a backup by hand, set `BACKUP_DATABASE_URL` and `BACKUP_PASSPHRASE` the same way and run
 `"C:\Program Files\Git\bin\bash.exe" scripts/backup.sh`.
@@ -205,8 +210,8 @@ For anything older, use a backup.
 | Vercel | `VITE_GOOGLE_CLIENT_ID` | OAuth client ID |
 | Vercel | `VITE_SITE_URL` | Website address |
 | Vercel | `VITE_SENTRY_DSN` | JavaScript DSN, optional |
-| GitHub secret | `BACKUP_DATABASE_URL` | Live Neon string |
-| GitHub secret | `BACKUP_PASSPHRASE` | Your passphrase |
+| GitHub secret in `flux-ai-backups` | `BACKUP_DATABASE_URL` | Live Neon string |
+| GitHub secret in `flux-ai-backups` | `BACKUP_PASSPHRASE` | Your passphrase |
 
 The optional ones (AI limits and so on) are listed in the [README](../README.md#environment-variables).
 
