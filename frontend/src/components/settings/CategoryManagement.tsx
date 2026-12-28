@@ -152,7 +152,7 @@ export function CategoryManagement({ categories, onCategoriesChange }: CategoryM
         <motion.div
           initial={{ opacity: 0, x: -10 }}
           animate={{ opacity: 1, x: 0 }}
-          className={`flex items-center gap-3 p-3 rounded-lg border transition-colors ${
+          className={`flex items-center gap-3 p-3 rounded-2xl border transition-colors ${
             isDeleted
               ? 'border-line-em bg-critical-soft'
               : 'border-line bg-surface hover:bg-surface-hi'
@@ -179,17 +179,17 @@ export function CategoryManagement({ categories, onCategoriesChange }: CategoryM
                 {category.name}
               </h4>
               {category.kind === 'income' && (
-                <span className="px-2 py-0.5 text-xs bg-income-soft text-income rounded">
+                <span className="px-2 py-0.5 text-xs bg-income-soft text-income rounded-full">
                   Income
                 </span>
               )}
               {category.is_default && (
-                <span className="px-2 py-0.5 text-xs bg-surface-el text-ink-2 rounded">
+                <span className="px-2 py-0.5 text-xs bg-surface-el text-ink-2 rounded-full">
                   Default
                 </span>
               )}
               {category.is_custom && !category.is_default && (
-                <span className="px-2 py-0.5 text-xs bg-surface-el text-accent rounded">
+                <span className="px-2 py-0.5 text-xs bg-surface-el text-ink-2 rounded-full">
                   Custom
                 </span>
               )}
@@ -216,7 +216,7 @@ export function CategoryManagement({ categories, onCategoriesChange }: CategoryM
                   disabled={isLoading}
                   title="Edit"
                 >
-                  <Edit className="w-4 h-4 text-accent" />
+                  <Edit className="w-4 h-4 text-ink-2" />
                 </Button>
                 <Button
                   variant="ghost"
@@ -252,7 +252,7 @@ export function CategoryManagement({ categories, onCategoriesChange }: CategoryM
       >
         <div>
           <h3 className="text-lg font-semibold text-ink">
-            {showTrash ? 'Trashed Categories' : 'Categories'}
+            {showTrash ? 'Trashed categories' : 'Categories'}
           </h3>
           <p className="text-sm text-muted mt-1">
             {showTrash ? 'Restore deleted categories' : 'Manage your income and expense categories'}
@@ -261,7 +261,7 @@ export function CategoryManagement({ categories, onCategoriesChange }: CategoryM
         <div className="flex items-center gap-2">
           {!showTrash && (
             <Button onClick={handleNewCategory} leftIcon={<Plus className="w-4 h-4" />}>
-              New Category
+              New category
             </Button>
           )}
           <Button
@@ -269,7 +269,7 @@ export function CategoryManagement({ categories, onCategoriesChange }: CategoryM
             onClick={() => setShowTrash(!showTrash)}
             leftIcon={showTrash ? <RotateCcw className="w-4 h-4" /> : <Trash2 className="w-4 h-4" />}
           >
-            {showTrash ? 'Back to Active' : 'View Trash'}
+            {showTrash ? 'Back to active' : 'View trash'}
           </Button>
         </div>
       </motion.div>
@@ -278,7 +278,7 @@ export function CategoryManagement({ categories, onCategoriesChange }: CategoryM
         <motion.div
           initial={{ opacity: 0, y: -10 }}
           animate={{ opacity: 1, y: 0 }}
-          className="bg-critical-soft border border-line-em text-critical px-4 py-3 rounded-lg flex items-center justify-between"
+          className="bg-critical-soft border border-line-em text-critical px-4 py-3 rounded-2xl flex items-center justify-between"
         >
           <span>{error}</span>
           <button onClick={() => setError(null)} className="text-critical hover:text-critical">
@@ -297,7 +297,7 @@ export function CategoryManagement({ categories, onCategoriesChange }: CategoryM
               transition={{ delay: i * 0.05 }}
               className="animate-pulse"
             >
-              <div className="bg-surface rounded-lg p-3 border border-line">
+              <div className="bg-surface rounded-2xl p-3">
                 <div className="h-5 bg-surface-hi rounded w-40" />
               </div>
             </motion.div>
@@ -307,7 +307,7 @@ export function CategoryManagement({ categories, onCategoriesChange }: CategoryM
         <motion.div
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
-          className="text-center py-12 bg-surface rounded-xl border border-line"
+          className="text-center py-12 bg-surface rounded-3xl"
         >
           <p className="text-muted">
             {showTrash ? 'No trashed categories' : 'No categories found'}
@@ -315,7 +315,7 @@ export function CategoryManagement({ categories, onCategoriesChange }: CategoryM
           {!showTrash && (
             <Button variant="surface" className="mt-4" onClick={handleNewCategory}>
               <Plus className="w-4 h-4 mr-2" />
-              Create First Category
+              Create first category
             </Button>
           )}
         </motion.div>
@@ -329,7 +329,7 @@ export function CategoryManagement({ categories, onCategoriesChange }: CategoryM
         </motion.div>
       )}
 
-      <Modal isOpen={isFormOpen} onClose={() => setIsFormOpen(false)} title={editingCategory ? 'Edit Category' : 'New Category'}>
+      <Modal isOpen={isFormOpen} onClose={() => setIsFormOpen(false)} title={editingCategory ? 'Edit category' : 'New category'}>
         <div className="space-y-4">
           <div>
             <label className="block text-sm font-medium text-ink-2 mb-1">
@@ -340,7 +340,7 @@ export function CategoryManagement({ categories, onCategoriesChange }: CategoryM
               value={formData.name}
               onChange={(e) => setFormData({ ...formData, name: e.target.value })}
               placeholder="e.g., Groceries"
-              className="w-full px-3 py-2 border border-line-em rounded-lg bg-surface text-ink"
+              className="w-full px-3 py-2 border border-line-em rounded-xl bg-surface text-ink"
               autoFocus
             />
           </div>
@@ -356,7 +356,7 @@ export function CategoryManagement({ categories, onCategoriesChange }: CategoryM
               onChange={(e) =>
                 setFormData({ ...formData, kind: e.target.value as Category['kind'], parent_id: undefined })
               }
-              className="w-full px-3 py-2 border border-line-em rounded-lg bg-surface text-ink disabled:opacity-60"
+              className="w-full px-3 py-2 border border-line-em rounded-xl bg-surface text-ink disabled:opacity-60"
             >
               <option value="expense">Expense</option>
               <option value="income">Income</option>
@@ -370,7 +370,7 @@ export function CategoryManagement({ categories, onCategoriesChange }: CategoryM
             <select
               value={formData.parent_id || ''}
               onChange={(e) => setFormData({ ...formData, parent_id: e.target.value || undefined })}
-              className="w-full px-3 py-2 border border-line-em rounded-lg bg-surface text-ink"
+              className="w-full px-3 py-2 border border-line-em rounded-xl bg-surface text-ink"
             >
               <option value="">None (Top-level)</option>
               {getChildCategories(undefined)

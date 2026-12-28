@@ -27,7 +27,7 @@ function Pill({ active, onClick, children }: { active: boolean; onClick: () => v
       type="button"
       onClick={onClick}
       aria-pressed={active}
-      className={`rounded-full border px-3 py-1.5 font-mono text-[11px] uppercase tracking-[0.1em] transition-colors ${
+      className={`rounded-full border px-3 py-1.5 text-xs tabular-nums transition-colors ${
         active ? 'border-accent-fill bg-accent-fill text-on-accent' : 'border-line-em text-ink-2 hover:bg-surface-hi hover:text-ink'
       }`}
     >
@@ -69,7 +69,7 @@ export function TransactionFilters(props: TransactionFiltersProps) {
       <div className="flex flex-wrap gap-2" role="group" aria-label="Type">
         {([undefined, 'income', 'expense'] as const).map((type) => (
           <Pill key={type ?? 'all'} active={filters.type === type} onClick={() => onChange({ type, category_id: undefined })}>
-            {type ?? 'All'}
+            {type === 'income' ? 'Income' : type === 'expense' ? 'Expense' : 'All'}
           </Pill>
         ))}
       </div>
@@ -85,7 +85,7 @@ export function TransactionFilters(props: TransactionFiltersProps) {
       </div>
 
       <div className="flex flex-wrap items-center gap-3">
-        <label className="flex items-center gap-2 font-mono text-[11px] uppercase tracking-[0.12em] text-muted">
+        <label className="flex items-center gap-2 text-xs text-muted">
           Sort
           <select
             value={filters.sort}
@@ -102,19 +102,19 @@ export function TransactionFilters(props: TransactionFiltersProps) {
           type="button"
           onClick={() => setShowMore(!showMore)}
           aria-expanded={showMore}
-          className="font-mono text-[11px] uppercase tracking-[0.12em] text-accent hover:underline"
+          className="text-xs text-accent hover:underline"
         >
           {showMore ? 'Fewer filters' : 'More filters'}
         </button>
         {props.hasFilters && (
-          <button type="button" onClick={props.onClear} className="font-mono text-[11px] uppercase tracking-[0.12em] text-ink-2 hover:underline">
+          <button type="button" onClick={props.onClear} className="text-xs text-ink-2 hover:underline">
             Clear filters
           </button>
         )}
       </div>
 
       {showMore && (
-        <div className="grid gap-3 rounded-xl border border-line bg-surface p-4 sm:grid-cols-2 lg:grid-cols-4">
+        <div className="grid gap-3 rounded-3xl bg-surface p-4 sm:grid-cols-2 lg:grid-cols-4">
           <Field label="Minimum amount (₹)" type="number" min="0" step="0.01" value={filters.amount_min ?? ''} onChange={(e) => onChange({ amount_min: e.target.value || undefined })} />
           <Field label="Maximum amount (₹)" type="number" min="0" step="0.01" value={filters.amount_max ?? ''} onChange={(e) => onChange({ amount_max: e.target.value || undefined })} />
           <Field label="Payment method" placeholder="Cash, Card, UPI…" value={filters.payment_method ?? ''} onChange={(e) => onChange({ payment_method: e.target.value || undefined })} />

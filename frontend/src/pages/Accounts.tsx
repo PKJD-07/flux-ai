@@ -213,23 +213,23 @@ export function Accounts() {
       ) : (
         <div className="space-y-5">
           <div className="grid gap-3 sm:grid-cols-2">
-            <div className="rounded-xl border border-line bg-surface p-5">
+            <div className="rounded-3xl bg-surface p-5">
               <p className={captionClass}>Total assets</p>
               <p className="mt-1.5">
-                <BigAmount size="1.5rem" className="font-mono font-semibold text-income">{formatINR(data.assets)}</BigAmount>
+                <BigAmount size="1.5rem" className="tabular-nums font-semibold text-income">{formatINR(data.assets)}</BigAmount>
               </p>
             </div>
-            <div className="rounded-xl border border-line bg-surface p-5">
+            <div className="rounded-3xl bg-surface p-5">
               <p className={captionClass}>Total owed</p>
               <p className="mt-1.5">
-                <BigAmount size="1.5rem" className="font-mono font-semibold text-critical">{formatINR(data.liabilities)}</BigAmount>
+                <BigAmount size="1.5rem" className="tabular-nums font-semibold text-critical">{formatINR(data.liabilities)}</BigAmount>
               </p>
             </div>
           </div>
 
           <ul className="space-y-3">
             {accounts.map((a) => (
-              <li key={a.id} className="rounded-xl border border-line bg-surface p-5">
+              <li key={a.id} className="rounded-3xl bg-surface p-5">
                 <div className="flex flex-wrap items-center gap-3">
                   <h2 className="min-w-0 break-words font-display text-base font-semibold text-ink">{a.name}</h2>
                   <Badge tone={typeOf(a.type).tone}>{typeOf(a.type).label}</Badge>
@@ -244,7 +244,7 @@ export function Accounts() {
                   </span>
                 </div>
                 <p className="mt-2">
-                  <BigAmount size="1.5rem" className={`font-mono font-semibold ${Number(a.balance) < 0 ? 'text-critical' : 'text-ink'}`}>
+                  <BigAmount size="1.5rem" className={`tabular-nums font-semibold ${Number(a.balance) < 0 ? 'text-critical' : 'text-ink'}`}>
                     {formatINR(a.balance)}
                   </BigAmount>
                 </p>
@@ -271,7 +271,7 @@ export function Accounts() {
                       </span>
                       <span className={captionClass}>{formatDate(t.date)}</span>
                     </span>
-                    <span className="font-mono text-sm text-ink">{formatINRExact(t.amount)}</span>
+                    <span className="tabular-nums text-sm text-ink">{formatINRExact(t.amount)}</span>
                     <ConfirmButton
                       label="Delete"
                       name={`transfer of ${formatINRExact(t.amount)}`}

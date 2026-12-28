@@ -18,7 +18,7 @@ export function Money({ amount, tone = 'ink', signed = false, className = '' }: 
   const plus = signed && Number(amount) > 0 ? '+' : '';
 
   return (
-    <span className={`whitespace-nowrap font-mono tabular-nums ${toneClasses[tone]} ${className}`}>
+    <span className={`whitespace-nowrap tabular-nums ${toneClasses[tone]} ${className}`}>
       {plus}{formatINR(amount)}
     </span>
   );

@@ -42,10 +42,10 @@ export function MonthBars({ months, since, height = 160 }: MonthBarsProps) {
             {monthLabel(months[active].month, months[active].year)}
           </p>
           {isBefore(months[active], since) ? (
-            <p className="mt-1 font-mono text-[11px] text-muted">{NO_DATA}</p>
+            <p className="mt-1 text-xs tabular-nums text-muted">{NO_DATA}</p>
           ) : (
             months[active].bars.map((b) => (
-              <p key={b.label} className="mt-1 flex justify-between gap-2 font-mono text-[11px]">
+              <p key={b.label} className="mt-1 flex justify-between gap-2 text-xs tabular-nums">
                 <span className="text-muted">{b.label}</span>
                 <span className={`font-semibold tabular-nums ${textColors[b.tone]}`}>{formatINR(b.value)}</span>
               </p>
@@ -62,7 +62,7 @@ export function MonthBars({ months, since, height = 160 }: MonthBarsProps) {
           >
             {/* Turned on its side when there is only a month or two of room */}
             <span
-              className={`whitespace-nowrap font-mono text-[11px] text-muted ${before < 3 ? 'rotate-180 [writing-mode:vertical-rl]' : ''}`}
+              className={`whitespace-nowrap text-xs tabular-nums text-muted ${before < 3 ? 'rotate-180 [writing-mode:vertical-rl]' : ''}`}
             >
               {NO_DATA}
             </span>
@@ -96,7 +96,7 @@ export function MonthBars({ months, since, height = 160 }: MonthBarsProps) {
                 );
               })}
             </span>
-            <span className="text-[11px] text-muted" aria-hidden="true">
+            <span className="text-xs text-muted" aria-hidden="true">
               {/* One letter on a phone, so twelve months fit */}
               <span className="sm:hidden">{monthLabel(m.month, m.year).slice(0, 1)}</span>
               <span className="hidden sm:inline">{monthLabel(m.month, m.year).slice(0, 3)}</span>

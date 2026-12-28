@@ -20,10 +20,10 @@ const netColor = (value: string) => (Number(value) < 0 ? 'text-expense' : 'text-
 
 function Stat({ label, value, color }: { label: string; value: string; color: string }) {
   return (
-    <div className="min-w-0 rounded-xl border border-line bg-surface p-5">
+    <div className="min-w-0 rounded-3xl bg-surface p-5">
       <p className={captionClass}>{label}</p>
       <p className="mt-1.5">
-        <BigAmount size="1.25rem" className={`font-mono font-semibold ${color}`}>{value}</BigAmount>
+        <BigAmount size="1.25rem" className={`tabular-nums font-semibold ${color}`}>{value}</BigAmount>
       </p>
     </div>
   );
@@ -55,7 +55,7 @@ function CashFlowContent({ month, year }: { month: number; year: number }) {
   return (
     <div className="space-y-5">
       <div>
-        <BigAmount size="clamp(28px,6vw,48px)" className={`font-display font-bold ${netColor(latest.net)}`}>
+        <BigAmount size="clamp(28px,6vw,48px)" className={`font-semibold ${netColor(latest.net)}`}>
           {signed(latest.net)}
         </BigAmount>
         <p className={captionClass}>Net · {monthLabel(month, year)}</p>
@@ -97,26 +97,26 @@ function CashFlowContent({ month, year }: { month: number; year: number }) {
       </div>
 
       <Panel title="12-month summary">
-        {/* The table scrolls inside its box on a phone, not the whole page */}
+        {/* On a phone each month is a small block, so long amounts are never cut off */}
         <div className="overflow-x-auto" tabIndex={0} role="region" aria-label="12-month summary table">
-          <table className="w-full whitespace-nowrap text-right font-mono text-xs">
-            <thead className={captionClass}>
-              <tr>
-                <th scope="col" className="py-2 pr-3 text-left font-normal">Month</th>
-                <th scope="col" className="px-3 py-2 font-normal">Income</th>
-                <th scope="col" className="px-3 py-2 font-normal">Expenses</th>
-                <th scope="col" className="px-3 py-2 font-normal">Net</th>
-                <th scope="col" className="py-2 pl-3 font-normal">Savings rate</th>
+          <table role="table" className="w-full whitespace-nowrap text-right tabular-nums text-xs">
+            <thead role="rowgroup" className={`max-sm:sr-only ${captionClass}`}>
+              <tr role="row">
+                <th role="columnheader" scope="col" className="py-2 pr-3 text-left font-normal">Month</th>
+                <th role="columnheader" scope="col" className="px-3 py-2 font-normal">Income</th>
+                <th role="columnheader" scope="col" className="px-3 py-2 font-normal">Expenses</th>
+                <th role="columnheader" scope="col" className="px-3 py-2 font-normal">Net</th>
+                <th role="columnheader" scope="col" className="py-2 pl-3 font-normal">Savings rate</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-line">
+            <tbody role="rowgroup" className="divide-y divide-line">
               {data.months.map((m) => (
-                <tr key={`${m.year}-${m.month}`}>
-                  <th scope="row" className="py-2.5 pr-3 text-left font-normal text-ink">{monthLabel(m.month, m.year)}</th>
-                  <td className="px-3 text-income">{formatINR(m.income)}</td>
-                  <td className="px-3 text-expense">{formatINR(m.expenses)}</td>
-                  <td className={`px-3 ${netColor(m.net)}`}>{signed(m.net)}</td>
-                  <td className="pl-3 text-ink-2">{m.savings_rate === null ? '—' : formatPercent(m.savings_rate)}</td>
+                <tr role="row" key={`${m.year}-${m.month}`} className="max-sm:block max-sm:py-2">
+                  <th role="rowheader" scope="row" className="py-2.5 pr-3 text-left font-normal text-ink max-sm:block max-sm:py-1">{monthLabel(m.month, m.year)}</th>
+                  <td role="cell" data-label="Income" className="px-3 text-income max-sm:flex max-sm:justify-between max-sm:px-0 max-sm:py-0.5 max-sm:before:text-muted max-sm:before:content-[attr(data-label)]">{formatINR(m.income)}</td>
+                  <td role="cell" data-label="Expenses" className="px-3 text-expense max-sm:flex max-sm:justify-between max-sm:px-0 max-sm:py-0.5 max-sm:before:text-muted max-sm:before:content-[attr(data-label)]">{formatINR(m.expenses)}</td>
+                  <td role="cell" data-label="Net" className={`px-3 ${netColor(m.net)} max-sm:flex max-sm:justify-between max-sm:px-0 max-sm:py-0.5 max-sm:before:text-muted max-sm:before:content-[attr(data-label)]`}>{signed(m.net)}</td>
+                  <td role="cell" data-label="Savings rate" className="pl-3 text-ink-2 max-sm:flex max-sm:justify-between max-sm:px-0 max-sm:py-0.5 max-sm:before:text-muted max-sm:before:content-[attr(data-label)]">{m.savings_rate === null ? '—' : formatPercent(m.savings_rate)}</td>
                 </tr>
               ))}
             </tbody>

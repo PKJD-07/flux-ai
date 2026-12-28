@@ -1,4 +1,6 @@
 """Budgets, categories, dashboard, CSV and AI: real app, real test database."""
+import csv
+import io
 import json
 from datetime import date
 from types import SimpleNamespace
@@ -215,6 +217,27 @@ async def test_import_reports_bad_rows(client):
     res = (await upload(client, csv_text)).json()
     assert (res["inserted"], res["total_parsed"]) == (1, 3)
     assert [(e["row"], e["field"]) for e in res["errors"]] == [(3, "date"), (4, "amount")]
+
+
+async def test_import_skips_amounts_with_more_than_2_decimals(client):
+    csv_text = "date,amount,type\n2026-08-01,10.5,expense\n2026-08-01,10.505,expense\n2026-08-01,10.2500,expense\n"
+    res = (await upload(client, csv_text)).json()
+
+    assert (res["inserted"], res["total_parsed"]) == (2, 3)
+    assert res["errors"] == [{"row": 3, "field": "amount", "message": "Amount has more than 2 decimal places"}]
+    rows = (await client.get("/transactions")).json()["rows"]
+    assert sorted(r["amount"] for r in rows) == ["10.2500", "10.5000"]
+
+
+async def test_export_always_writes_2_decimals(client):
+    food = await category_id(client, "Food")
+    for amount in ("45000", "45000.5", "0.05"):
+        await add_transaction(client, food, amount=amount)
+
+    exported = (await client.get("/import-export/export/csv")).text.lstrip("\ufeff")
+
+    amounts = sorted(row["amount"] for row in csv.DictReader(io.StringIO(exported)))
+    assert amounts == ["0.05", "45000.00", "45000.50"]
 
 
 async def test_upload_limit_is_2mb(client):

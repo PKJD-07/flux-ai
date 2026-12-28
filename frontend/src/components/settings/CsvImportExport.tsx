@@ -12,7 +12,7 @@ const FIELDS: { key: FieldKey; label: string; required: boolean }[] = [
   { key: 'amount', label: 'Amount', required: true },
   { key: 'category', label: 'Category', required: false },
   { key: 'description', label: 'Description', required: false },
-  { key: 'payment_method', label: 'Payment Method', required: false },
+  { key: 'payment_method', label: 'Payment method', required: false },
   { key: 'notes', label: 'Notes', required: false },
 ];
 
@@ -110,12 +110,10 @@ export function CsvImportExport() {
       {/* Export Section */}
       <motion.div
         initial={{ opacity: 0, y: 10 }}
-        animate={{ opacity: 1, y: 0 }}
-        className="bg-surface rounded-xl p-6 border border-line"
-      >
-        <div className="flex items-center justify-between">
+        animate={{ opacity: 1, y: 0 }}>
+        <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
-            <h3 className="text-lg font-semibold text-ink">Export Transactions</h3>
+            <h3 className="text-lg font-semibold text-ink">Export transactions</h3>
             <p className="text-sm text-muted mt-1">
               Download your transactions as a CSV file for backup or analysis
             </p>
@@ -123,8 +121,7 @@ export function CsvImportExport() {
           <Button
             onClick={handleExport}
             disabled={isExportLoading}
-            leftIcon={<Download className="w-4 h-4" />}
-          >
+            leftIcon={<Download className="w-4 h-4" />}>
             {isExportLoading ? (
               <Loader2 className="w-4 h-4 animate-spin" />
             ) : (
@@ -138,23 +135,21 @@ export function CsvImportExport() {
       <motion.div
         initial={{ opacity: 0, y: 10 }}
         animate={{ opacity: 1, y: 0 }}
-        transition={{ delay: 0.1 }}
-        className="bg-surface rounded-xl p-6 border border-line"
-      >
-        <h3 className="text-lg font-semibold text-ink mb-4">Import Transactions</h3>
+        transition={{ delay: 0.1 }}>
+        <h3 className="text-lg font-semibold text-ink mb-4">Import transactions</h3>
 
         {importStage === 'file' && isImporting && (
           <p className="text-sm text-muted mb-2">Reading file...</p>
         )}
 
         {importStage === 'file' && (
-          <div className="border-2 border-dashed border-line-em rounded-lg p-8 text-center">
+          <div className="border-2 border-dashed border-line-em rounded-2xl p-8 text-center">
             <FileText className="w-12 h-12 mx-auto text-muted mb-4" />
             <p className="text-ink-2 mb-2">Choose a CSV file to import</p>
             <p className="text-sm text-muted mb-4">Supports date, type, amount, category, description, payment_method, notes</p>
             <Button variant="surface" onClick={() => document.getElementById('csv-import')?.click()}>
               <Upload className="w-4 h-4 mr-2" />
-              Choose File
+              Choose file
             </Button>
             <input
               id="csv-import"
@@ -179,7 +174,7 @@ export function CsvImportExport() {
                 Cancel
               </Button>
             </div>
-            <div className="bg-surface-el rounded-lg p-4 max-h-60 overflow-auto">
+            <div className="bg-surface-el rounded-2xl p-4 max-h-60 overflow-auto">
               <table className="w-full text-sm">
                 <thead>
                   <tr className="border-b border-line">
@@ -206,7 +201,7 @@ export function CsvImportExport() {
             </div>
             <div className="flex justify-end">
               <Button onClick={() => setImportStage('mapping')}>
-                Next: Map Columns
+                Next: map columns
               </Button>
             </div>
           </div>
@@ -215,7 +210,7 @@ export function CsvImportExport() {
         {importStage === 'mapping' && (
           <div className="space-y-4">
             <div className="flex items-center justify-between">
-              <h4 className="font-medium text-ink">Map CSV Columns</h4>
+              <h4 className="font-medium text-ink">Map CSV columns</h4>
               <Button variant="ghost" size="sm" onClick={goBackToPreview}>
                 <ChevronLeft className="w-4 h-4 mr-1" />
                 Back
@@ -233,8 +228,7 @@ export function CsvImportExport() {
                   <select
                     value={columnMapping[key] || ''}
                     onChange={(e) => setColumnMapping({ ...columnMapping, [key]: e.target.value })}
-                    className="w-full px-3 py-2 border border-line-em rounded-lg bg-surface text-ink"
-                  >
+                    className="w-full px-3 py-2 border border-line-em rounded-xl bg-surface text-ink">
                     <option value="">-- Select column --</option>
                     {headers.map((h) => (
                       <option key={h} value={h}>{h}</option>
@@ -251,9 +245,8 @@ export function CsvImportExport() {
               <Button
                 onClick={handleConfirmImport}
                 disabled={isImporting || !columnMapping.date || !columnMapping.type || !columnMapping.amount}
-                leftIcon={isImporting ? <Loader2 className="w-4 h-4 animate-spin" /> : <ChevronRight className="w-4 h-4" />}
-              >
-                {isImporting ? 'Importing...' : 'Import Transactions'}
+                leftIcon={isImporting ? <Loader2 className="w-4 h-4 animate-spin" /> : <ChevronRight className="w-4 h-4" />}>
+                {isImporting ? 'Importing...' : 'Import transactions'}
               </Button>
             </div>
           </div>
@@ -263,13 +256,11 @@ export function CsvImportExport() {
           <motion.div
             initial={{ opacity: 0, scale: 0.95 }}
             animate={{ opacity: 1, scale: 1 }}
-            className="text-center py-8"
-          >
+            className="text-center py-8">
             <div
               className={`w-16 h-16 mx-auto mb-4 rounded-full flex items-center justify-center ${
                 skipped ? 'bg-warning-soft' : 'bg-income-soft'
-              }`}
-            >
+              }`}>
               {skipped ? (
                 <AlertCircle className="w-8 h-8 text-warning" />
               ) : (
@@ -294,7 +285,7 @@ export function CsvImportExport() {
             )}
             <div className="flex justify-center gap-3">
               <Button variant="surface" onClick={handleReset}>
-                Import Another File
+                Import another file
               </Button>
               <Button onClick={handleReset}>
                 Done

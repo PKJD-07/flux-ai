@@ -85,32 +85,32 @@ export function SignIn() {
   }
 
   return (
-    <div className="min-h-screen flex items-center justify-center p-4 bg-gray-50 dark:bg-gray-900">
-      <div className="w-full max-w-sm bg-white dark:bg-gray-800 rounded-xl border border-gray-200 dark:border-gray-700 p-8 space-y-5 text-center">
+    <div className="min-h-screen flex items-center justify-center p-4">
+      <div className="w-full max-w-sm bg-surface rounded-3xl p-8 space-y-5 text-center">
         <div>
-          <h1 className="text-2xl font-bold text-gray-900 dark:text-gray-100">Flux AI</h1>
-          <p className="text-gray-500 dark:text-gray-400 mt-1">Track your money in rupees.</p>
+          <h1 className="text-2xl font-semibold text-ink">Flux AI</h1>
+          <p className="text-muted mt-1">Track your money in rupees.</p>
         </div>
 
         {expired && (
-          <p role="status" className="text-sm text-amber-700 dark:text-amber-300">
+          <p role="status" className="text-sm text-ink-2">
             Your session ended. Please sign in again.
           </p>
         )}
 
         {CLIENT_ID ? (
           // Kept on the page even while hidden, because Google draws into it once
-          <div ref={buttonRef} className={newUserToken ? 'hidden' : 'flex justify-center min-h-[44px]'} />
+          <div ref={buttonRef} className={newUserToken ? 'hidden' : 'flex justify-center min-h-[44px] [color-scheme:light]'} />
         ) : (
-          <p className="text-sm text-red-600 dark:text-red-400">
+          <p className="text-sm text-critical">
             Sign-in is not set up: VITE_GOOGLE_CLIENT_ID is missing.
           </p>
         )}
 
         {newUserToken && (
           <div className="space-y-4 text-left">
-            <p className="text-sm text-gray-700 dark:text-gray-300">You are new here. One step before we create your account.</p>
-            <label className="flex items-center gap-2 text-sm text-gray-900 dark:text-gray-100">
+            <p className="text-sm text-ink-2">You are new here. One step before we create your account.</p>
+            <label className="flex items-center gap-2 text-sm text-ink">
               <input type="checkbox" checked={isAdult} onChange={(e) => setIsAdult(e.target.checked)} />
               I confirm that I am 18 or older.
             </label>
@@ -123,9 +123,9 @@ export function SignIn() {
           </div>
         )}
 
-        {error && <p role="alert" className="text-sm text-red-600 dark:text-red-400">{error}</p>}
+        {error && <p role="alert" className="text-sm text-critical">{error}</p>}
 
-        <p className="text-xs text-gray-500 dark:text-gray-400">
+        <p className="text-xs text-muted">
           <Link to="/privacy" className="underline">Privacy</Link>
           {' · '}
           <Link to="/terms" className="underline">Terms</Link>

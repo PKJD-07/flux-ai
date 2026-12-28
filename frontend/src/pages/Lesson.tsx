@@ -12,7 +12,7 @@ import { learnApi } from '../services/api';
 
 // Styles for what the Markdown turns into
 const proseClass =
-  'text-[15px] leading-relaxed text-ink-2 [&_h2]:mt-8 [&_h2]:text-lg [&_h2]:font-semibold [&_h2]:text-ink ' +
+  'text-base leading-relaxed text-ink-2 [&_h2]:mt-8 [&_h2]:text-lg [&_h2]:font-semibold [&_h2]:text-ink ' +
   '[&_p]:mt-3 [&_ul]:mt-3 [&_ul]:list-disc [&_ul]:space-y-1 [&_ul]:pl-5 [&_ol]:mt-3 [&_ol]:list-decimal ' +
   '[&_ol]:space-y-1 [&_ol]:pl-5 [&_strong]:text-ink [&_a]:text-accent [&_a]:underline';
 
@@ -44,10 +44,10 @@ function LessonContent({ lesson, next }: { lesson: LessonData; next?: LessonData
   return (
     <article className="max-w-2xl">
       <Link to="/learn" className={`hover:text-ink ${captionClass}`}>← All lessons</Link>
-      <h1 className="mt-3 font-display text-[clamp(28px,5vw,44px)] font-bold leading-tight tracking-tight text-ink">
+      <h1 className="mt-3 font-display text-[clamp(28px,5vw,44px)] font-semibold leading-tight tracking-tight text-ink">
         {lesson.title}
       </h1>
-      {line && <p className="mt-4 rounded-lg border border-line-em bg-accent-soft px-4 py-3 text-sm text-ink">{line}</p>}
+      {line && <p className="mt-4 rounded-2xl bg-surface px-4 py-3 text-sm text-ink">{line}</p>}
       <div className={`mt-4 ${proseClass}`}>
         <ReactMarkdown>{lesson.body}</ReactMarkdown>
       </div>

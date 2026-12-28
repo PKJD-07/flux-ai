@@ -131,7 +131,7 @@ function MoneyForm({ goal, onClose, onSaved }: { goal: Goal; onClose: () => void
         ) : (
           <ul className="mt-2 max-h-40 divide-y divide-line overflow-y-auto">
             {history.data?.map((c) => (
-              <li key={c.id} className="flex justify-between gap-3 py-2 font-mono text-xs">
+              <li key={c.id} className="flex justify-between gap-3 py-2 tabular-nums text-xs">
                 <span className="text-ink-2">{[formatDate(c.date), c.note].filter(Boolean).join(' · ')}</span>
                 <span className={Number(c.amount) < 0 ? 'text-expense' : 'text-savings'}>
                   {Number(c.amount) > 0 ? '+' : ''}
@@ -189,7 +189,7 @@ export function Goals() {
       ) : (
         <ul className="grid gap-4 lg:grid-cols-2">
           {goals.map((goal) => (
-            <li key={goal.id} className="flex min-w-0 flex-col gap-3 rounded-xl border border-line bg-surface p-5">
+            <li key={goal.id} className="flex min-w-0 flex-col gap-3 rounded-3xl bg-surface p-5">
               <div className="flex items-start gap-3">
                 <span aria-hidden="true" className="text-2xl">{goal.icon}</span>
                 <div className="min-w-0 flex-1">
@@ -198,7 +198,7 @@ export function Goals() {
                 </div>
                 <Badge tone={STATUS[goal.status].tone}>{STATUS[goal.status].label}</Badge>
               </div>
-              <p className="font-mono text-sm text-ink-2">
+              <p className="tabular-nums text-sm text-ink-2">
                 <span className="text-xl font-semibold text-savings">{formatINR(goal.saved)}</span> of {formatINR(goal.target_amount)}
               </p>
               <ProgressBar value={Number(goal.percent)} tone="savings" label={`${goal.name} progress`} />

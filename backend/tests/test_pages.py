@@ -103,3 +103,22 @@ async def test_budget_status_thresholds(client, set_today):
         await add_transaction(client, cat, amount=spent, date="2026-01-10")
         row = next(b for b in (await client.get(f"/budgets?{JAN}")).json() if b["category_name"] == name)
         assert row["status"] == status, name
+
+
+async def test_first_transaction_date(client, other_client, set_today):
+    set_today(date(2026, 1, 20))
+    pages = ("overview", "income", "expenses", "cash-flow")
+
+    async def first_dates(who):
+        return {(await who.get(f"/dashboard/{page}?{JAN}")).json()["first_date"] for page in pages}
+
+    assert await first_dates(client) == {None}
+
+    food = await category_id(client, "Food")
+    trashed = await add_transaction(client, food, date="2025-03-01")
+    await add_transaction(client, food, date="2025-11-15")
+    await add_transaction(client, food, date="2026-01-10")
+    await client.delete(f"/transactions/{trashed['id']}")
+
+    assert await first_dates(client) == {"2025-11-15"}  # the earliest, not counting the trashed one
+    assert await first_dates(other_client) == {None}

@@ -96,7 +96,7 @@ export function EditableTransactions({ filters, pageSize, paged = false, categor
                     {[formatDate(tx.date), categoryNames[tx.category_id], tx.payment_method].filter(Boolean).join(' · ')}
                   </span>
                 </span>
-                <span className={`whitespace-nowrap text-[15px] font-semibold tabular-nums ${tx.type === 'income' ? 'text-income' : 'text-expense'}`}>
+                <span className={`whitespace-nowrap text-base font-semibold tabular-nums ${tx.type === 'income' ? 'text-income' : 'text-expense'}`}>
                   {tx.type === 'income' ? '+' : '-'}
                   {formatINRExact(tx.amount)}
                 </span>

@@ -28,11 +28,11 @@ export function BudgetCard({ budget, name, highlighted, onEdit, onDelete }: Budg
   }, [highlighted]);
 
   return (
-    <li ref={card} className={`rounded-xl border bg-surface px-5 py-4 ${highlighted ? 'border-accent' : 'border-line'}`}>
+    <li ref={card} className={`rounded-3xl border bg-surface px-5 py-4 ${highlighted ? 'border-accent' : 'border-transparent'}`}>
       <div className="mb-3 flex flex-wrap items-center gap-x-3 gap-y-2">
-        <h3 className="min-w-0 flex-1 break-words text-sm font-semibold text-ink">{name}</h3>
+        <h3 className="min-w-[8rem] flex-1 break-words text-sm font-semibold text-ink">{name}</h3>
         <Badge tone={tone}>{BUDGET_STATUS_LABELS[budget.status]}</Badge>
-        <span className="font-mono text-xs text-ink-2">
+        <span className="tabular-nums text-xs text-ink-2">
           {formatINR(budget.spent)} / {formatINR(budget.monthly_limit)}
         </span>
         <span className="ml-auto flex gap-2">

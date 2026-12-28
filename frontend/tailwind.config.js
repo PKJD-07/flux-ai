@@ -34,9 +34,9 @@ export default {
         },
         ai: { DEFAULT: "var(--flux-ai)", soft: "var(--flux-ai-soft)" },
       },
-      // The device's own font, then our copy of Inter. "mono" is the same stack: no monospace labels
+      // The device's own font, then our copy of Inter
       fontFamily: Object.fromEntries(
-        ["sans", "display", "mono"].map((name) => [
+        ["sans", "display"].map((name) => [
           name,
           ["system-ui", "-apple-system", '"Segoe UI"', '"Inter Variable"', "sans-serif"],
         ]),

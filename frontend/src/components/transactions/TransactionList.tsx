@@ -19,14 +19,14 @@ function categoryName(categories: Category[], categoryId: string): string {
 }
 
 const actionClass =
-  'rounded border border-line-em px-2.5 py-1.5 font-mono text-[11px] uppercase tracking-wider text-ink-2 transition-colors hover:bg-surface-hi hover:text-ink';
+  'rounded border border-line-em px-2.5 py-1.5 text-xs tabular-nums text-ink-2 transition-colors hover:bg-surface-hi hover:text-ink';
 
 export function TransactionList({ transactions, categories, onEdit, onDelete, onRestore }: TransactionListProps) {
   const [confirmId, setConfirmId] = useState<string | null>(null);
   const inTrash = Boolean(onRestore);
 
   return (
-    <ul className="divide-y divide-line overflow-hidden rounded-xl border border-line bg-surface">
+    <ul className="divide-y divide-line overflow-hidden rounded-3xl bg-surface">
       {transactions.map((tx) => {
         const name = tx.description || categoryName(categories, tx.category_id);
         const confirming = confirmId === tx.id;
@@ -51,7 +51,7 @@ export function TransactionList({ transactions, categories, onEdit, onDelete, on
               {tx.notes && <p className="break-words text-xs text-muted">{tx.notes}</p>}
             </div>
             <span
-              className={`whitespace-nowrap font-mono text-sm tabular-nums md:order-5 md:w-36 md:text-right ${
+              className={`whitespace-nowrap tabular-nums text-sm md:order-5 md:w-36 md:text-right ${
                 tx.type === 'income' ? 'text-income' : 'text-expense'
               }`}
             >
@@ -61,11 +61,11 @@ export function TransactionList({ transactions, categories, onEdit, onDelete, on
             <div className="flex basis-full items-center gap-3 md:contents">
               {/* Stacked on phones, so every row fits its buttons beside them */}
               <div className="flex min-w-0 flex-col items-start gap-1 md:contents">
-              <span className="font-mono text-[11px] text-muted md:order-1 md:w-24 md:shrink-0">{formatDate(tx.date)}</span>
+              <span className="text-xs tabular-nums text-muted md:order-1 md:w-24 md:shrink-0">{formatDate(tx.date)}</span>
               <span className="md:order-3">
                 <Badge>{categoryName(categories, tx.category_id)}</Badge>
               </span>
-              <span className={`break-words font-mono text-[11px] text-ink-2 md:order-4 md:w-20 md:text-right ${tx.payment_method ? '' : 'hidden md:block'}`}>
+              <span className={`break-words text-xs tabular-nums text-ink-2 md:order-4 md:w-20 md:text-right ${tx.payment_method ? '' : 'hidden md:block'}`}>
                 {tx.payment_method}
               </span>
               </div>

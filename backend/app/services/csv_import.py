@@ -119,8 +119,11 @@ async def parse_csv_rows(contents: str, mapping: dict) -> dict:
             if amount <= 0:
                 row_errors.append({"row": row_num, "field": "amount", "message": "Amount must be positive"})
             # The column is DECIMAL(19, 4)
-            elif not Decimal("0.0001") <= amount < Decimal("1e15"):
-                row_errors.append({"row": row_num, "field": "amount", "message": "Amount is too small or too large"})
+            elif amount >= Decimal("1e15"):
+                row_errors.append({"row": row_num, "field": "amount", "message": "Amount is too large"})
+            # Rupees and paise only. Judged by value, so 45000.0000 from an old export still imports
+            elif amount % Decimal("0.01"):
+                row_errors.append({"row": row_num, "field": "amount", "message": "Amount has more than 2 decimal places"})
             row_data["amount"] = amount
         except InvalidOperation as e:
             row_errors.append({"row": row_num, "field": "amount", "message": f"Invalid amount: {e}"})

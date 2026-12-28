@@ -52,12 +52,12 @@ const SECTIONS: { title: string; items: string[] }[] = [
 
 export function Privacy() {
   return (
-    <div className="min-h-screen bg-gray-50 dark:bg-gray-900 p-4">
-      <article className="max-w-2xl mx-auto py-8 space-y-6 text-gray-700 dark:text-gray-300">
-        <h1 className="text-2xl font-bold text-gray-900 dark:text-gray-100">Privacy</h1>
+    <div className="min-h-screen p-4">
+      <article className="max-w-2xl mx-auto py-8 space-y-6 text-ink-2">
+        <h1 className="text-2xl font-semibold text-ink">Privacy</h1>
         {SECTIONS.map((section) => (
           <section key={section.title} className="space-y-2">
-            <h2 className="text-lg font-semibold text-gray-900 dark:text-gray-100">{section.title}</h2>
+            <h2 className="text-lg font-semibold text-ink">{section.title}</h2>
             <ul className="list-disc pl-5 space-y-1">
               {section.items.map((item) => (
                 <li key={item}>{item}</li>

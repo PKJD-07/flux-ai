@@ -28,7 +28,7 @@ function RateRing({ rate }: { rate: string | null }) {
         <circle cx="60" cy="60" r="48" fill="none" strokeWidth="8" className="stroke-surface-hi" />
         <circle cx="60" cy="60" r="48" fill="none" strokeWidth="8" className="stroke-savings" strokeDasharray={`${share * around} ${around}`} />
       </svg>
-      <p className="absolute inset-0 flex items-center justify-center font-mono text-lg font-semibold text-ink">
+      <p className="absolute inset-0 flex items-center justify-center tabular-nums text-lg font-semibold text-ink">
         {rate === null ? '—' : formatPercent(rate)}
       </p>
     </div>
@@ -67,7 +67,7 @@ function GoalEditor({ goal, onClose, onSaved }: { goal: Goal; onClose: () => voi
       onSubmit={submit}
       onKeyDown={(e) => e.key === 'Escape' && onClose()}
       noValidate
-      className="space-y-3 rounded-lg bg-surface-el p-3"
+      className="space-y-3 rounded-2xl bg-surface-el p-3"
     >
       <Field label="Goal name" autoFocus maxLength={100} value={draft.name} onChange={(e) => set({ name: e.target.value })} />
       <div className="grid gap-3 sm:grid-cols-2">
@@ -120,7 +120,7 @@ function SavingsGoals() {
                 <button
                   ref={rowRef(goal.id)}
                   type="button"
-                  className="w-full rounded-lg p-2 text-left transition-colors hover:bg-surface-hi disabled:cursor-default disabled:opacity-60 disabled:hover:bg-transparent"
+                  className="w-full rounded-2xl p-2 text-left transition-colors hover:bg-surface-hi disabled:cursor-default disabled:opacity-60 disabled:hover:bg-transparent"
                   // One at a time, so typed changes are never thrown away
                   disabled={editingId !== null}
                   onClick={() => setEditingId(goal.id)}
@@ -130,7 +130,7 @@ function SavingsGoals() {
                     <span className="text-sm text-ink">
                       <span aria-hidden="true">{goal.icon}</span> {goal.name}
                     </span>
-                    <span className="font-mono text-xs text-ink-2">{goal.percent}%</span>
+                    <span className="tabular-nums text-xs text-ink-2">{goal.percent}%</span>
                   </span>
                   <span className={`mb-2 block ${captionClass}`}>
                     {formatINR(goal.saved)} of {formatINR(goal.target_amount)} · by {formatDate(goal.target_date)}
@@ -170,12 +170,12 @@ function SavingsContent({ month, year }: { month: number; year: number }) {
 
   return (
     <div className="space-y-5">
-      <div className="flex flex-wrap items-center gap-6 rounded-xl border border-line bg-surface p-6">
+      <div className="flex flex-wrap items-center gap-6 rounded-3xl bg-surface p-6">
         <RateRing rate={latest.savings_rate} />
         {/* Takes the rest of the row, or a row of its own when that is too narrow for the figure */}
         <div className="min-w-0 flex-1 basis-56">
           <p className={captionClass}>Saved in {period}</p>
-          <BigAmount size="clamp(28px,6vw,48px)" className={`font-display font-bold ${Number(latest.net) < 0 ? 'text-expense' : 'text-savings'}`}>
+          <BigAmount size="clamp(28px,6vw,48px)" className={`font-semibold ${Number(latest.net) < 0 ? 'text-expense' : 'text-savings'}`}>
             {formatINR(latest.net)}
           </BigAmount>
           <p className={captionClass}>

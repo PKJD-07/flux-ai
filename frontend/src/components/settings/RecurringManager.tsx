@@ -133,10 +133,10 @@ export function RecurringManager() {
             transition={{ delay: i * 0.05 }}
             className="animate-pulse"
           >
-            <div className="bg-surface rounded-xl p-4 border border-line">
+            <div className="bg-surface rounded-3xl p-4">
               <div className="flex items-center justify-between">
                 <div className="flex items-center gap-3">
-                  <div className="w-10 h-10 bg-surface-hi rounded-lg" />
+                  <div className="w-10 h-10 bg-surface-hi rounded-2xl" />
                   <div>
                     <div className="h-4 bg-surface-hi rounded w-32" />
                     <div className="h-3 bg-surface-hi rounded w-24 mt-1" />
@@ -156,7 +156,7 @@ export function RecurringManager() {
       <motion.div
         initial={{ opacity: 0, y: -10 }}
         animate={{ opacity: 1, y: 0 }}
-        className="bg-critical-soft border border-line-em text-critical px-4 py-3 rounded-lg flex items-center justify-between"
+        className="bg-critical-soft border border-line-em text-critical px-4 py-3 rounded-2xl flex items-center justify-between"
       >
         <span>{error}</span>
         <Button variant="ghost" size="sm" onClick={fetchSeries}>
@@ -172,7 +172,7 @@ export function RecurringManager() {
       <motion.div
         initial={{ opacity: 0 }}
         animate={{ opacity: 1 }}
-        className="text-center py-12 bg-surface rounded-xl border border-line"
+        className="text-center py-12 bg-surface rounded-3xl"
       >
         <p className="text-muted">No recurring transactions</p>
         <p className="text-sm text-muted mt-1">
@@ -194,14 +194,14 @@ export function RecurringManager() {
           initial={{ opacity: 0, y: 10 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ delay: index * 0.05, duration: 0.2 }}
-          className="bg-surface rounded-xl border border-line overflow-hidden"
+          className="bg-surface-el rounded-3xl overflow-hidden"
         >
           <button
             onClick={() => toggleExpand(s.id)}
             className="w-full p-4 flex flex-wrap items-center gap-3 text-left hover:bg-surface-hi transition-colors"
           >
             <div
-              className={`w-10 h-10 rounded-lg flex items-center justify-center ${getTypeBg(s.type)} flex-shrink-0`}
+              className={`w-10 h-10 rounded-2xl flex items-center justify-center ${getTypeBg(s.type)} flex-shrink-0`}
             >
               {s.type === 'income' ? (
                 <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -220,7 +220,7 @@ export function RecurringManager() {
                 <h4 className="font-medium text-ink truncate">
                   {s.description}
                 </h4>
-                <span className="px-2 py-0.5 text-xs bg-surface-el text-accent rounded">
+                <span className="px-2 py-0.5 text-xs bg-surface-hi text-ink-2 rounded-full">
                   {getFrequencyLabel(s.frequency)}
                 </span>
               </div>
@@ -245,7 +245,7 @@ export function RecurringManager() {
               initial={{ height: 0, opacity: 0 }}
               animate={{ height: 'auto', opacity: 1 }}
               exit={{ height: 0, opacity: 0 }}
-              className="border-t border-line bg-surface-el"
+              className="border-t border-line"
             >
               <div className="p-4 space-y-3">
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 text-sm">
@@ -269,7 +269,7 @@ export function RecurringManager() {
                     <p className="font-medium text-ink">{categoryName(s.category_id)}</p>
                   </div>
                   <div>
-                    <p className="text-muted">Payment Method</p>
+                    <p className="text-muted">Payment method</p>
                     <p className="font-medium text-ink">{s.payment_method || 'Not specified'}</p>
                   </div>
                   <div>
@@ -290,15 +290,15 @@ export function RecurringManager() {
                 <div className="flex items-center gap-2 pt-3 border-t border-line">
                   <Button variant="surface" size="sm" onClick={() => { setFormError(null); setEditing(s); }}>
                     <Edit className="w-4 h-4 mr-1" />
-                    Edit Series
+                    Edit series
                   </Button>
                   {s.paused ? (
                     <Button variant="surface" size="sm" onClick={() => handleResumeSeries(s.id)}>
-                      Resume Series
+                      Resume series
                     </Button>
                   ) : (
                     <Button variant="surface" size="sm" onClick={() => handlePauseSeries(s.id)}>
-                      Pause Series
+                      Pause series
                     </Button>
                   )}
                   <Button
@@ -312,7 +312,7 @@ export function RecurringManager() {
                     ) : (
                       <>
                         <Trash2 className="w-4 h-4 mr-1" />
-                        Delete Series
+                        Delete series
                       </>
                     )}
                   </Button>
@@ -327,7 +327,7 @@ export function RecurringManager() {
                       {s.upcoming.slice(0, 10).map((instance) => (
                         <div
                           key={instance.id}
-                          className="flex items-center justify-between p-2 bg-surface rounded-lg border border-line"
+                          className="flex items-center justify-between p-2 bg-surface rounded-2xl"
                         >
                           <div className="flex items-center gap-3">
                             <span className="text-sm text-muted">
@@ -339,7 +339,7 @@ export function RecurringManager() {
                             </span>
                           </div>
                           {instance.is_recurring && (
-                            <span className="px-2 py-0.5 text-xs bg-surface-el text-accent rounded">
+                            <span className="px-2 py-0.5 text-xs bg-surface-hi text-ink-2 rounded-full">
                               Recurring
                             </span>
                           )}

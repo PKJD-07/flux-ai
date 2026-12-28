@@ -26,7 +26,7 @@ export default function Learn() {
           <li key={lesson.slug}>
             <Link
               to={`/learn/${lesson.slug}`}
-              className="flex h-full items-center justify-between gap-3 rounded-xl border border-line bg-surface p-5 transition-colors hover:border-line-em hover:bg-surface-hi"
+              className="flex h-full items-center justify-between gap-3 rounded-3xl bg-surface p-5 transition-colors hover:bg-surface-hi"
             >
               <span className="min-w-0">
                 <span className={`block ${captionClass}`}>Lesson {i + 1}</span>

@@ -3,9 +3,9 @@ import { useTheme } from '../hooks/useTheme';
 import { AskFluxScene, BudgetScene, CashFlowScene, GoalScene, SampleTag, SpendingScene } from './Scenes';
 
 const primary =
-  'inline-flex items-center justify-center rounded-full bg-accent-fill px-6 py-3 text-base font-medium text-on-accent transition hover:brightness-110';
+  'press inline-flex items-center justify-center rounded-full bg-accent-fill px-6 py-3 text-base font-medium text-on-accent transition hover:brightness-110';
 const secondary =
-  'inline-flex items-center justify-center rounded-full px-6 py-3 text-base font-medium text-accent transition-colors hover:bg-accent-soft';
+  'press inline-flex items-center justify-center rounded-full px-6 py-3 text-base font-medium text-accent transition-colors hover:bg-accent-soft';
 
 // "Sign in with Google" opens the sign-in page, so Google's script is not loaded here
 function Actions({ className = '' }: { className?: string }) {
@@ -57,7 +57,7 @@ export function LandingPage() {
             <button type="button" onClick={toggleTheme} className="rounded-full px-3 py-2 text-sm text-ink-2 hover:bg-surface-hi">
               {theme === 'dark' ? 'Light' : 'Dark'} mode
             </button>
-            <a href="/signin" className="rounded-full px-3 py-2 text-sm text-accent hover:bg-accent-soft">Sign in</a>
+            <a href="/signin" className="press rounded-full px-3 py-2 text-sm text-accent hover:bg-accent-soft">Sign in</a>
           </div>
         </div>
       </header>
@@ -65,7 +65,7 @@ export function LandingPage() {
       <main>
         <section className="mx-auto flex max-w-5xl flex-col items-center px-5 pb-24 pt-20 text-center sm:pt-28">
           <p className="text-lg text-ink-2">Personal finance, in rupees</p>
-          <h1 className="mt-3 font-display text-[clamp(56px,12vw,144px)] font-semibold leading-[1.1] tracking-tighter text-ink">
+          <h1 className="mt-3 font-display text-[clamp(56px,12vw,144px)] font-semibold leading-[1.05] tracking-tight text-ink">
             Your money.
           </h1>
           <p className="mt-6 max-w-xl text-lg leading-relaxed text-ink-2 sm:text-xl">
@@ -77,13 +77,13 @@ export function LandingPage() {
           {/* Starts slightly small; the scroll handler above grows it (not with reduced motion) */}
           <figure ref={heroShot} className="mt-16 w-full motion-safe:[transform:scale(0.94)]">
             <picture>
-              <source media="(max-width: 639px)" srcSet={`/shots/income-phone-${theme}.webp`} width={780} height={1400} />
+              <source media="(max-width: 899px)" srcSet={`/shots/income-phone-${theme}.webp`} width={780} height={1400} />
               <img
                 src={`/shots/income-wide-${theme}.webp`}
                 width={2040}
                 height={1275}
-                alt="The Income page of Flux AI with sample data: total income, its sources and a 12-month chart"
-                className="mx-auto h-auto w-full max-w-[390px] rounded-3xl border border-line-em sm:max-w-none"
+                alt="The Income page of Flux AI with sample data: total income and where it comes from"
+                className="mx-auto h-auto w-full max-w-[390px] rounded-3xl border border-line-em min-[900px]:max-w-none"
               />
             </picture>
             <figcaption className="mt-4">
@@ -92,14 +92,14 @@ export function LandingPage() {
           </figure>
         </section>
 
-        <CashFlowScene />
-        <SpendingScene />
-        <BudgetScene />
+        <CashFlowScene theme={theme} />
+        <SpendingScene theme={theme} />
+        <BudgetScene theme={theme} />
         <AskFluxScene />
-        <GoalScene />
+        <GoalScene theme={theme} />
 
-        <section className="mx-auto max-w-3xl px-5 py-28 text-center">
-          <h2 className="font-display text-[clamp(44px,9vw,104px)] font-bold uppercase leading-[0.9] tracking-tighter text-ink">
+        <section className="mx-auto flex min-h-[70svh] max-w-4xl flex-col justify-center px-5 py-28 text-center">
+          <h2 className="font-display text-[clamp(44px,9vw,112px)] font-semibold leading-[1.05] tracking-tight text-ink">
             Your money.<br />Understood.
           </h2>
           <p className="mx-auto mt-6 max-w-md text-lg text-ink-2">

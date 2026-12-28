@@ -2,9 +2,9 @@ import { Link } from 'react-router-dom';
 
 export function Terms() {
   return (
-    <div className="min-h-screen bg-gray-50 dark:bg-gray-900 p-4">
-      <article className="max-w-2xl mx-auto py-8 space-y-4 text-gray-700 dark:text-gray-300">
-        <h1 className="text-2xl font-bold text-gray-900 dark:text-gray-100">Terms</h1>
+    <div className="min-h-screen p-4">
+      <article className="max-w-2xl mx-auto py-8 space-y-4 text-ink-2">
+        <h1 className="text-2xl font-semibold text-ink">Terms</h1>
         <p>
           Flux AI is an educational tool for tracking your money. It is not financial, tax or investment advice.
           Talk to a qualified adviser before making important decisions.

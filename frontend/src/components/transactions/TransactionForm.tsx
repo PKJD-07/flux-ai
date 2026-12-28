@@ -297,7 +297,7 @@ export function TransactionForm({
         )}
         {partOfSeries && (
           <p className="text-sm text-ink-2">
-            This changes this transaction only. Active series are managed in Settings, under Recurring Transactions.
+            This changes this transaction only. Active series are managed in Settings, under Recurring transactions.
           </p>
         )}
 
@@ -350,7 +350,7 @@ export function TransactionForm({
     <Modal
       isOpen={isOpen}
       onClose={onClose}
-      title={isSeries ? 'Edit Series' : initialData ? 'Edit Transaction' : 'New Transaction'}
+      title={isSeries ? 'Edit series' : initialData ? 'Edit transaction' : 'New transaction'}
       size="lg"
     >
       {form}

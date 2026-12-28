@@ -30,7 +30,7 @@ const changeColor = (c: ExpenseCategory) =>
   Number(c.change) > 0 ? 'text-expense' : Number(c.change) < 0 ? 'text-income' : 'text-muted';
 
 const pillClass = (active: boolean) =>
-  `rounded-full border px-4 py-1.5 font-mono text-[11px] uppercase tracking-[0.12em] transition-colors ${
+  `rounded-full border px-4 py-1.5 text-xs tabular-nums transition-colors ${
     active ? 'border-accent-fill bg-accent-fill text-on-accent' : 'border-line bg-surface text-ink-2 hover:bg-surface-hi'
   }`;
 
@@ -79,7 +79,7 @@ function ExpensesContent({ month, year }: { month: number; year: number }) {
   return (
     <div className="space-y-5">
       <div>
-        <BigAmount size="clamp(28px,6vw,48px)" className="font-display font-bold text-expense">{formatINR(data.total)}</BigAmount>
+        <BigAmount size="clamp(28px,6vw,48px)" className="font-semibold text-expense">{formatINR(data.total)}</BigAmount>
         <p className={captionClass}>Total expenses · {period}</p>
       </div>
 
@@ -120,7 +120,7 @@ function ExpensesContent({ month, year }: { month: number; year: number }) {
               <li key={c.category_id}>
                 <button
                   type="button"
-                  className={`w-full rounded-lg border p-2 text-left transition-colors hover:bg-surface-hi ${
+                  className={`w-full rounded-2xl border p-2 text-left transition-colors hover:bg-surface-hi ${
                     selected === c.category_id ? 'border-line-strong bg-surface-el' : 'border-transparent'
                   }`}
                   aria-pressed={selected === c.category_id}
@@ -128,12 +128,12 @@ function ExpensesContent({ month, year }: { month: number; year: number }) {
                 >
                   <span className="mb-1 flex flex-wrap items-baseline justify-between gap-x-3">
                     <span className="text-sm text-ink">{c.category_name}</span>
-                    <span className="flex gap-3 font-mono text-xs">
+                    <span className="flex gap-3 tabular-nums text-xs">
                       {c.percent !== null && <span className="text-ink-2">{c.percent}%</span>}
                       <span className="text-expense">{formatINR(c.total)}</span>
                     </span>
                   </span>
-                  <span className={`mb-2 block font-mono text-[11px] ${changeColor(c)}`}>{change(c)}</span>
+                  <span className={`mb-2 block text-xs tabular-nums ${changeColor(c)}`}>{change(c)}</span>
                   <ProgressBar value={Number(c.percent ?? 0)} tone="expense" label={`${c.category_name} share of spending`} />
                 </button>
               </li>

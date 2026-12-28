@@ -7,7 +7,7 @@ export const controlClass =
 export function FieldShell({ id, label, error, children }: { id: string; label: string; error?: string; children: ReactNode }) {
   return (
     <div>
-      <label htmlFor={id} className="mb-1.5 block text-[13px] text-muted">
+      <label htmlFor={id} className="mb-1.5 block text-sm text-muted">
         {label}
       </label>
       {children}

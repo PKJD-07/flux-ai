@@ -67,9 +67,9 @@ export function BudgetForm({
   };
 
   return (
-    <Modal isOpen={isOpen} onClose={onClose} title={initialData ? 'Edit Budget' : 'New Budget'} size="md">
+    <Modal isOpen={isOpen} onClose={onClose} title={initialData ? 'Edit budget' : 'New budget'} size="md">
       <form onSubmit={handleSubmit} noValidate className="space-y-4">
-        <p className="font-mono text-xs uppercase tracking-wider text-ink-2">{monthLabel(month, year)}</p>
+        <p className="tabular-nums text-xs text-ink-2">{monthLabel(month, year)}</p>
         <Select
           label="Category"
           required

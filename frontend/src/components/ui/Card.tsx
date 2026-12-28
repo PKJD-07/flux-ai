@@ -15,7 +15,7 @@ const paddingClasses = {
 };
 
 export function Card({ children, className = '', hover = false, padding = 'md' }: CardProps) {
-  const hoverClasses = hover ? 'transition-colors hover:border-line-em hover:bg-surface-hi' : '';
+  const hoverClasses = hover ? 'transition-colors hover:bg-surface-hi' : '';
 
   return (
     <div className={`rounded-3xl bg-surface ${hoverClasses} ${paddingClasses[padding]} ${className}`}>

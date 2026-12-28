@@ -5,7 +5,7 @@ import { Button } from '../ui/Button';
 import { accountApi } from '../../services/api';
 import { useAuthStore } from '../../store/useAuthStore';
 
-const CARD = 'bg-surface rounded-xl border border-line p-5 space-y-3';
+const SECTION = 'space-y-3';
 
 export function AccountSettings() {
   const user = useAuthStore((s) => s.user);
@@ -44,7 +44,7 @@ export function AccountSettings() {
     <div className="space-y-4">
       {error && <p role="alert" className="text-sm text-critical">{error}</p>}
 
-      <div className={CARD}>
+      <div className={SECTION}>
         <h3 className="text-lg font-semibold text-ink">Your data</h3>
         <p className="text-sm text-muted">
           Signed in as {user?.email}. Download everything we hold about you as a JSON file.
@@ -54,7 +54,7 @@ export function AccountSettings() {
         </Button>
       </div>
 
-      <div className={CARD}>
+      <div className={`border-t border-line pt-5 ${SECTION}`}>
         <h3 className="text-lg font-semibold text-critical">Delete account</h3>
         <p className="text-sm text-muted">
           This permanently deletes your account and all your data. It cannot be undone.
@@ -65,7 +65,7 @@ export function AccountSettings() {
             type="text"
             value={confirmText}
             onChange={(e) => setConfirmText(e.target.value)}
-            className="mt-1 block w-full max-w-xs px-3 py-2 border border-line-em rounded-lg bg-surface text-ink"
+            className="mt-1 block w-full max-w-xs px-3 py-2 border border-line-em rounded-xl bg-surface text-ink"
           />
         </label>
         <Button

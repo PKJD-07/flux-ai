@@ -105,7 +105,7 @@ function BudgetsContent({ month, year }: { month: number; year: number }) {
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <p className="font-mono text-xs text-ink-2">
+        <p className="tabular-nums text-xs text-ink-2">
           <span className="text-income">{count('on_track')} safe</span>
           {' · '}
           <span className="text-warning">{count('warning')} warning</span>
@@ -140,8 +140,8 @@ function BudgetsContent({ month, year }: { month: number; year: number }) {
                 type="button"
                 aria-pressed={tab === key}
                 onClick={() => setTab(key)}
-                className={`rounded-full border px-4 py-1.5 font-mono text-[11px] uppercase tracking-[0.12em] transition-colors ${
-                  tab === key ? 'border-accent bg-accent-soft text-accent' : 'border-line text-muted hover:bg-surface-hi'
+                className={`rounded-full border px-4 py-1.5 text-xs tabular-nums transition-colors ${
+                  tab === key ? 'border-transparent bg-accent-soft text-accent' : 'border-transparent text-ink-2 hover:bg-surface-hi'
                 }`}
               >
                 {label}

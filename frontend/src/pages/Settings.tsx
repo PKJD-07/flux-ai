@@ -14,8 +14,8 @@ import { useAuthStore } from '../store/useAuthStore';
 import { DATE_FORMATS, formatDate, todayIST, type DateFormat } from '../utils/format';
 
 const themeClass = (active: boolean) =>
-  `rounded-lg border px-5 py-2 font-mono text-[11px] uppercase tracking-[0.12em] transition-colors ${
-    active ? 'border-accent bg-accent-soft text-accent' : 'border-line-em text-ink-2 hover:bg-surface-hi'
+  `rounded-full border px-5 py-2 capitalize text-xs transition-colors ${
+    active ? 'border-transparent bg-accent-soft text-accent' : 'border-transparent bg-surface-el text-ink-2 hover:bg-surface-hi'
   }`;
 
 export function Settings() {

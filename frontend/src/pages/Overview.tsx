@@ -20,18 +20,18 @@ import type { OverviewData } from '../types';
 
 const BUDGET_TONES = { on_track: 'income', warning: 'warning', over: 'critical' } as const;
 
-const labelClass = 'font-mono text-[11px] uppercase tracking-[0.16em] text-accent';
-const captionClass = 'font-mono text-[11px] uppercase tracking-[0.12em] text-muted';
+const labelClass = 'text-sm font-medium text-muted';
+const captionClass = 'text-xs tabular-nums text-muted';
 // A whole block that is a link. It lifts on hover and shows its arrow.
 const linkCardClass =
-  'group relative block overflow-hidden rounded-xl border border-line bg-surface transition-colors hover:border-line-em hover:bg-surface-hi';
+  'group relative block overflow-hidden rounded-3xl bg-surface transition-colors hover:bg-surface-hi';
 const rowClass = 'block px-5 py-3 transition-colors hover:bg-surface-hi focus-visible:-outline-offset-2';
 
 function Arrow() {
   return (
     <span
       aria-hidden="true"
-      className="font-mono text-sm text-accent opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100"
+      className="tabular-nums text-sm text-accent opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100"
     >
       →
     </span>
@@ -51,7 +51,7 @@ function SectionHeader({ to, title, note }: { to: string; title: string; note: s
 }
 
 function Section({ children }: { children: ReactNode }) {
-  return <section className="overflow-hidden rounded-xl border border-line bg-surface">{children}</section>;
+  return <section className="overflow-hidden rounded-3xl bg-surface">{children}</section>;
 }
 
 function KpiCard({ to, label, value, tone, caption }: { to: string; label: string; value: string; tone: 'income' | 'expense' | 'savings'; caption: string }) {
@@ -65,7 +65,7 @@ function KpiCard({ to, label, value, tone, caption }: { to: string; label: strin
     <Link to={to} className={`${linkCardClass} px-5 py-4`}>
       <p className={captionClass}>{label}</p>
       <p className="mt-1.5">
-        <BigAmount size="clamp(22px,2.2vw,28px)" className={`font-display font-bold ${colors[0]}`}>{formatINR(value)}</BigAmount>
+        <BigAmount size="clamp(22px,2.2vw,28px)" className={`font-semibold ${colors[0]}`}>{formatINR(value)}</BigAmount>
       </p>
       <p className={`mt-1 ${captionClass}`}>{caption}</p>
       <span aria-hidden="true" className={`absolute bottom-0 left-0 h-0.5 w-0 transition-[width] duration-200 group-hover:w-full group-focus-visible:w-full ${colors[1]}`} />
@@ -92,7 +92,7 @@ function CashFlow({ months, since }: { months: OverviewData['cash_flow']; since:
             <div key={`${m.year}-${m.month}`} className="flex flex-col items-center gap-1.5">
               <div className="flex h-[72px] items-end gap-1" aria-hidden="true">
                 {isBefore(m, since) ? (
-                  <span className="w-8 text-center font-mono text-[10px] leading-tight text-muted">{NO_DATA}</span>
+                  <span className="w-8 text-center text-xs tabular-nums leading-tight text-muted">{NO_DATA}</span>
                 ) : (
                   <>
                     <div className="w-3.5 rounded-t-sm bg-income opacity-75" style={{ height: height(m.income) }} />
@@ -116,7 +116,7 @@ function CashFlow({ months, since }: { months: OverviewData['cash_flow']; since:
               <span className="h-2 w-2 rounded-full bg-expense" /> Expenses
             </span>
           </div>
-          <p className={`whitespace-nowrap font-display text-2xl font-bold tabular-nums tracking-[0.01em] ${net < 0 ? 'text-expense' : 'text-savings'}`}>
+          <p className={`whitespace-nowrap font-display text-2xl font-semibold tabular-nums tracking-[0.01em] ${net < 0 ? 'text-expense' : 'text-savings'}`}>
             {net > 0 ? '+' : ''}
             {formatINR(net)}
           </p>
@@ -142,7 +142,7 @@ function BudgetStatus({ data, period }: { data: OverviewData; period: string }) 
               <Link to="/budgets" state={{ budgetId: budget.id }} className={rowClass}>
                 <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
                   <span className="text-sm text-ink">{budget.category_name}</span>
-                  <span className="flex flex-wrap items-center gap-2 font-mono text-xs text-ink-2">
+                  <span className="flex flex-wrap items-center gap-2 tabular-nums text-xs text-ink-2">
                     {budget.status !== 'on_track' && (
                       <Badge tone={budget.status === 'over' ? 'critical' : 'warning'}>{BUDGET_STATUS_LABELS[budget.status]}</Badge>
                     )}
@@ -180,7 +180,7 @@ function RecentActivity({ rows }: { rows: OverviewData['recent'] }) {
                   {[formatDate(tx.date), tx.category_name, tx.payment_method].filter(Boolean).join(' · ')}
                 </span>
               </span>
-              <span className={`whitespace-nowrap font-mono text-sm font-semibold ${tx.type === 'income' ? 'text-income' : 'text-expense'}`}>
+              <span className={`whitespace-nowrap tabular-nums text-sm font-semibold ${tx.type === 'income' ? 'text-income' : 'text-expense'}`}>
                 {tx.type === 'income' ? '+' : '-'}
                 {formatINRExact(tx.amount)}
               </span>
@@ -198,7 +198,7 @@ function Hero({ to, label, value, caption, negative }: { to: string; label: stri
       <div className="min-w-0 flex-1">
         <h2 className={labelClass}>{label}</h2>
         <p className="mt-2">
-          <BigAmount size="clamp(32px,8vw,72px)" className={`font-display font-bold ${negative ? 'text-expense' : 'text-ink'}`}>
+          <BigAmount size="clamp(32px,8vw,72px)" className={`font-semibold ${negative ? 'text-expense' : 'text-ink'}`}>
             {formatINR(value)}
           </BigAmount>
         </p>
@@ -221,7 +221,7 @@ function Goals({ goals }: { goals: OverviewData['goals'] }) {
                 <span className="text-sm text-ink">
                   <span aria-hidden="true">{goal.icon}</span> {goal.name}
                 </span>
-                <span className="font-mono text-xs text-ink-2">
+                <span className="tabular-nums text-xs text-ink-2">
                   {formatINR(goal.saved)} of {formatINR(goal.target_amount)}
                 </span>
               </span>

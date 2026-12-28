@@ -51,7 +51,7 @@ export function AskFluxChat({ month, year }: { month: number; year: number }) {
   return (
     <section
       aria-label="Conversation"
-      className="flex h-[70dvh] min-h-[480px] min-w-0 flex-col overflow-hidden rounded-xl border border-line bg-surface lg:h-[calc(100dvh-15rem)]"
+      className="flex h-[70dvh] min-h-[480px] min-w-0 flex-col overflow-hidden rounded-3xl bg-surface lg:h-[calc(100dvh-15rem)]"
     >
       <div ref={threadRef} role="log" aria-live="polite" className="scrollbar-thin flex-1 space-y-3 overflow-y-auto p-4 sm:p-5">
         {messages.length === 0 && (
@@ -63,8 +63,8 @@ export function AskFluxChat({ month, year }: { month: number; year: number }) {
         {messages.map((message) => (
           <div key={message.id} className={`flex flex-col ${message.role === 'user' ? 'items-end' : 'items-start'}`}>
             <div
-              className={`max-w-[85%] rounded-lg border border-line px-4 py-3 ${
-                message.role === 'user' ? 'bg-accent-soft' : 'bg-surface-el'
+              className={`max-w-[85%] rounded-2xl px-4 py-3 ${
+                message.role === 'user' ? 'bg-surface-hi' : 'bg-surface-el'
               }`}
             >
               <p className={`whitespace-pre-wrap break-words text-sm leading-relaxed ${message.failed ? 'text-critical' : 'text-ink'}`}>
@@ -72,7 +72,7 @@ export function AskFluxChat({ month, year }: { month: number; year: number }) {
               </p>
               {message.notice && <p className="mt-2 border-t border-line pt-2 text-xs text-ink-2">{message.notice}</p>}
             </div>
-            <span className="mt-1 font-mono text-[11px] text-muted">
+            <span className="mt-1 text-xs tabular-nums text-muted">
               {message.timestamp.toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' })}
             </span>
           </div>
@@ -87,14 +87,14 @@ export function AskFluxChat({ month, year }: { month: number; year: number }) {
 
       {/* On a phone the chips scroll, so they never crowd out the conversation */}
       {suggestions && suggestions.length > 0 && (
-        <div className="scrollbar-thin flex max-h-28 shrink-0 flex-wrap gap-1.5 overflow-y-auto border-t border-line px-4 pt-3 sm:px-5 lg:max-h-none">
+        <div className={`scrollbar-thin flex shrink-0 flex-wrap gap-1.5 overflow-y-auto border-t border-line px-4 pt-3 sm:px-5 lg:max-h-none ${messages.length ? 'max-h-28' : ''}`}>
           {suggestions.map((question) => (
             <button
               key={question}
               type="button"
               disabled={isLoading}
               onClick={() => send(question)}
-              className="rounded-full border border-line bg-surface-el px-3 py-1.5 text-left font-mono text-[11px] text-ink-2 transition-colors hover:border-line-em hover:bg-surface-hi hover:text-ink disabled:opacity-50"
+              className="rounded-full border border-line bg-surface-el px-3 py-1.5 text-left text-xs tabular-nums text-ink-2 transition-colors hover:bg-surface-hi hover:text-ink disabled:opacity-50"
             >
               {question}
             </button>

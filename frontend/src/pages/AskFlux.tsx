@@ -14,15 +14,15 @@ import { BUDGET_STATUS_LABELS } from '../utils/chartColors';
 import { formatINR, formatPercent, monthLabel } from '../utils/format';
 import type { OverviewData } from '../types';
 
-const labelClass = 'font-mono text-[11px] uppercase tracking-[0.16em] text-accent';
+const labelClass = 'text-sm font-medium text-muted';
 
 function StatCard({ label, value, note }: { label: string; value: string; note: string }) {
   return (
-    <div className="rounded-lg border border-line bg-surface-el p-3.5">
+    <div className="rounded-2xl bg-surface-el p-3.5">
       <p className={captionClass}>{label}</p>
       {/* A value can be an amount or a category name, so it wraps and is not shrunk to fit */}
-      <p className="mt-1 break-words font-display text-xl font-bold tabular-nums tracking-[0.01em] text-ink">{value}</p>
-      <p className="mt-0.5 font-mono text-[11px] text-ink-2">{note}</p>
+      <p className="mt-1 break-words font-display text-xl font-semibold tabular-nums tracking-[0.01em] text-ink">{value}</p>
+      <p className="mt-0.5 text-xs tabular-nums text-ink-2">{note}</p>
     </div>
   );
 }
@@ -77,7 +77,7 @@ function ContextPanel({ month, year }: { month: number; year: number }) {
       <StatCard label="Top risk" value={risk.value} note={risk.note} />
 
       <h2 className={labelClass}>{monthLabel(month, year)}</h2>
-      <dl className="flex flex-wrap justify-between gap-3 rounded-lg border border-line bg-surface px-3.5 py-3">
+      <dl className="flex flex-wrap justify-between gap-3 rounded-2xl bg-surface px-3.5 py-3">
         {(
           [
             ['Income', data.income],
@@ -87,7 +87,7 @@ function ContextPanel({ month, year }: { month: number; year: number }) {
         ).map(([label, value]) => (
           <div key={label}>
             <dt className={captionClass}>{label}</dt>
-            <dd className="mt-1 font-mono text-sm font-semibold text-ink">{formatINR(value)}</dd>
+            <dd className="mt-1 tabular-nums text-sm font-semibold text-ink">{formatINR(value)}</dd>
           </div>
         ))}
       </dl>
@@ -107,13 +107,13 @@ function ContextPanel({ month, year }: { month: number; year: number }) {
               <Link
                 to="/budgets"
                 state={{ budgetId: budget.id }}
-                className={`flex items-center justify-between gap-3 rounded-lg border bg-surface-el px-3.5 py-2.5 transition-colors hover:bg-surface-hi ${
+                className={`flex items-center justify-between gap-3 rounded-2xl border bg-surface-el px-3.5 py-2.5 transition-colors hover:bg-surface-hi ${
                   budget.status === 'over' ? 'border-critical' : 'border-warning'
                 }`}
               >
                 <span className="min-w-0">
                   <span className="block truncate text-sm text-ink">{budget.category_name}</span>
-                  <span className="block font-mono text-[11px] text-muted">
+                  <span className="block text-xs tabular-nums text-muted">
                     {formatINR(budget.spent)} of {formatINR(budget.monthly_limit)}
                   </span>
                 </span>

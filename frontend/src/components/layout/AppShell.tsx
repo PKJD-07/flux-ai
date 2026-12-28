@@ -76,7 +76,7 @@ async function signOut() {
 }
 
 const themeButtonClass =
-  'rounded-full bg-surface-el px-3.5 py-2 text-[13px] text-ink-2 transition-colors hover:bg-surface-hi hover:text-ink';
+  'rounded-full bg-surface-el px-3.5 py-2 text-sm text-ink-2 transition-colors hover:bg-surface-hi hover:text-ink';
 
 export function AppShell() {
   const user = useAuthStore((s) => s.user);
@@ -172,7 +172,7 @@ export function AppShell() {
               <button
                 type="button"
                 onClick={signOut}
-                className="text-[13px] text-accent hover:underline"
+                className="text-sm text-accent hover:underline"
               >
                 Sign out
               </button>
@@ -199,7 +199,7 @@ export function AppShell() {
         </header>
 
         {isDemo && (
-          <p className="flex flex-wrap items-center justify-center gap-x-4 gap-y-1 border-b border-line bg-accent-soft px-4 py-2 text-center text-sm text-ink">
+          <p className="flex flex-wrap items-center justify-center gap-x-4 gap-y-1 border-b border-line bg-surface-el px-4 py-2 text-center text-sm text-ink">
             <span>Demo · Sample data · Read-only</span>
             {/* Plain links, so leaving the demo loads the page afresh */}
             <a href="/signin" className="font-semibold text-accent underline">Sign in with Google</a>
