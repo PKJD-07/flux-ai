@@ -26,15 +26,15 @@ jobs:
         run: |
           sudo /usr/share/postgresql-common/pgdg/apt.postgresql.org.sh -y
           sudo apt-get install -y postgresql-18
-          sudo pg_conftool 18 main set port 5432
-          sudo pg_ctlcluster 18 main restart
+          pg_lsclusters -h | while read -r version name _; do sudo pg_dropcluster --stop "$version" "$name"; done
+          sudo pg_createcluster 18 main --port 5432 --start
           sudo -u postgres psql -c "CREATE USER flux PASSWORD 'flux'"
           sudo -u postgres createdb --owner=flux flux_test
       - run: pip install -r requirements.txt
         working-directory: backend
       - run: pip install -e ".[test]" -c requirements.txt
         working-directory: backend
-      - run: pytest -q
+      - run: python -m pytest -q
         working-directory: backend
 
   frontend:
@@ -76,8 +76,8 @@ jobs:
         run: |
           sudo /usr/share/postgresql-common/pgdg/apt.postgresql.org.sh -y
           sudo apt-get install -y postgresql-18
-          sudo pg_conftool 18 main set port 5432
-          sudo pg_ctlcluster 18 main restart
+          pg_lsclusters -h | while read -r version name _; do sudo pg_dropcluster --stop "$version" "$name"; done
+          sudo pg_createcluster 18 main --port 5432 --start
           sudo -u postgres psql -c "CREATE USER flux PASSWORD 'flux'"
           sudo -u postgres createdb --owner=flux flux_e2e_test
       - run: pip install -r requirements.txt
