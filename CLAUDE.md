@@ -16,5 +16,5 @@
 - "Today" is the date in Asia/Kolkata, not the server's date.
 - Don't add a dependency without telling me why.
 - Never put secrets in code or in committed files.
-- When you finish a task, run the backend tests, `npx tsc --noEmit` and `npm run build`, and report the real results. If something fails or was skipped, say so.
+- When you finish a task, run only the backend tests for the files you changed, plus `npx tsc --noEmit` and `npm run build`, and report the real results. The full backend suite runs on GitHub for every pull request. Say clearly which tests you did not run. If something fails or was skipped, say so.
 - Never use Docker: don't run docker commands, don't suggest it, don't add Docker files. The database is Neon, reached through DATABASE_URL and TEST_DATABASE_URL in backend/.env.

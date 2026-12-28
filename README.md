@@ -110,7 +110,7 @@ Backend tests **wipe** the database in `TEST_DATABASE_URL`.
 
 ```bat
 cd backend
-pytest
+python -m pytest -q
 ```
 
 ```bat
