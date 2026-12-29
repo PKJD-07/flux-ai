@@ -31,6 +31,7 @@ def _insight(kind: str, title: str, description: str, name: str, question: str, 
     return {
         "type": kind, "title": title, "description": description,
         "name": name, "question": question[:500], "data": data,
+        "ai": False,  # true once the AI has reworded the sentence
     }
 
 
@@ -162,7 +163,9 @@ async def get_insights(db: AsyncSession, user_id: str, month: int, year: int) ->
         phrased = []
         for insight, sentence in zip(chosen, sentences):
             sentence = clean(sentence)
-            phrased.append({**insight, "description": sentence} if keeps_the_facts(sentence, insight) else insight)
+            # A sentence handed back unchanged is still the app's own
+            reworded = sentence != insight["description"] and keeps_the_facts(sentence, insight)
+            phrased.append({**insight, "description": sentence, "ai": True} if reworded else insight)
         return phrased + insights[MAX_PHRASED:]
 
     params = {"m": month, "y": year, "model": provider_config()[1], "insights": insights}

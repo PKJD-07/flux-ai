@@ -218,7 +218,7 @@ export function RecurringManager() {
             <div className="flex-1 basis-40 min-w-0">
               <div className="flex items-center gap-2">
                 <h4 className="font-medium text-ink truncate">
-                  {s.description}
+                  {s.description || categoryName(s.category_id)}
                 </h4>
                 <span className="px-2 py-0.5 text-xs bg-surface-hi text-ink-2 rounded-full">
                   {getFrequencyLabel(s.frequency)}
@@ -251,7 +251,7 @@ export function RecurringManager() {
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 text-sm">
                   <div>
                     <p className="text-muted">Description</p>
-                    <p className="font-medium text-ink">{s.description}</p>
+                    <p className="font-medium text-ink">{s.description || categoryName(s.category_id)}</p>
                   </div>
                   <div>
                     <p className="text-muted">Amount</p>

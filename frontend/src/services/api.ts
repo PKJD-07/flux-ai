@@ -286,10 +286,21 @@ export const importExportApi = {
     });
   },
 
-  confirmImport: (file: File, mapping: Record<string, string>) => {
+  // Counts the rows already recorded. Saves nothing
+  checkImport: (file: File, mapping: Record<string, string>) => {
     const formData = new FormData();
     formData.append('file', file);
     formData.append('mapping', JSON.stringify(mapping));
+    return api.post<{ duplicates: number }>('/import-export/import/csv/check', formData, {
+      headers: { 'Content-Type': 'multipart/form-data' },
+    });
+  },
+
+  confirmImport: (file: File, mapping: Record<string, string>, includeDuplicates: boolean) => {
+    const formData = new FormData();
+    formData.append('file', file);
+    formData.append('mapping', JSON.stringify(mapping));
+    formData.append('include_duplicates', String(includeDuplicates));
     return api.post('/import-export/import/csv/confirm', formData, {
       headers: { 'Content-Type': 'multipart/form-data' },
     });

@@ -111,6 +111,30 @@ async def test_search_treats_wildcards_as_text(client, set_today):
     assert await found("nothing like this") == []
 
 
+async def test_search_matches_category_names(client, other_client, set_today):
+    set_today(date(2026, 1, 20))
+    food = await category_id(client, "Food")
+    res = await client.post("/categories", json={"name": "Dining", "parent_category_id": food})
+    assert res.status_code == 201, res.text
+    await add_transaction(client, food, description=None, date="2026-01-10")
+    await add_transaction(client, res.json()["id"], description="Dinner", date="2026-01-11")
+    await add_transaction(client, await category_id(client, "Travel"), description="Cab", date="2026-01-12")
+
+    async def found(who, q):
+        rows = (await who.get("/transactions", params={"q": q})).json()["rows"]
+        return [r["description"] for r in rows]
+
+    assert await found(client, "foo") == ["Dinner", None]  # the subcategory too
+    assert await found(client, "dining") == ["Dinner"]
+    assert await found(client, "cab") == ["Cab"]
+
+    # The other user has their own Food category, and sees only their own rows
+    await add_transaction(other_client, await category_id(other_client, "Food"),
+                          description="Theirs", date="2026-01-10")
+    assert await found(other_client, "food") == ["Theirs"]
+    assert "Theirs" not in await found(client, "food")
+
+
 async def test_parent_category_filter_includes_subcategories(client, set_today):
     set_today(date(2026, 1, 20))
     pets = (await client.post("/categories", json={"name": "Pets"})).json()["id"]

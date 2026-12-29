@@ -44,11 +44,85 @@ async def make_other_users_category(db_engine):
         ))
 
 
-async def upload(client, csv_text, step="confirm", mapping=MAPPING):
-    data = {"mapping": json.dumps(mapping)} if step == "confirm" else None
+async def upload(client, csv_text, step="confirm", mapping=MAPPING, **form):
+    data = {"mapping": json.dumps(mapping), **form} if step == "confirm" else None
     return await client.post(
         f"/import-export/import/csv/{step}", files={"file": ("a.csv", csv_text, "text/csv")}, data=data
     )
+
+
+# CSV import
+
+async def test_csv_duplicates_are_left_out_unless_asked_for(client, db_engine):
+    food = await category_id(client, "Food")
+    await add_transaction(client, food, amount="100", date="2026-08-01", description="Tea")
+    deleted = await add_transaction(client, food, amount="30", date="2026-08-01", description="Bus")
+    await client.delete(f"/transactions/{deleted['id']}")
+    await make_other_users_category(db_engine)
+    async with db_engine.begin() as conn:
+        await conn.execute(text(
+            "INSERT INTO transactions (id, user_id, amount, type, category_id, description, date) VALUES "
+            f"(gen_random_uuid(), '{OTHER_USER}', 70, 'expense', '{OTHER_CATEGORY}', 'Theirs', '2026-08-01')"
+        ))
+
+    csv_text = (
+        "date,amount,type,category,description\n"
+        "2026-08-01,100.00,expense,Food,Tea\n"  # already recorded
+        "2026-08-01,100,income,Food,Tea\n"  # another type
+        "2026-08-02,100,expense,Food,Tea\n"  # another date
+        "2026-08-01,30,expense,Food,Bus\n"  # only in the trash
+        "2026-08-01,70,expense,Food,Theirs\n"  # another user's
+        "2026-08-03,5,expense,Food,Twice\n"
+        "2026-08-03,5,expense,Food,Twice\n"
+    )
+    assert (await upload(client, csv_text, step="check")).status_code == 422  # no mapping
+    res = await client.post(
+        "/import-export/import/csv/check",
+        files={"file": ("a.csv", csv_text, "text/csv")},
+        data={"mapping": json.dumps(MAPPING)},
+    )
+    assert res.json() == {"duplicates": 1}, res.text
+    assert (await client.get("/transactions")).json()["total"] == 1  # checking saves nothing
+
+    body = (await upload(client, csv_text)).json()
+    assert (body["inserted"], body["duplicates"], body["total_parsed"]) == (6, 1, 7)
+
+    res = await upload(client, csv_text, include_duplicates="true")
+    assert (res.json()["inserted"], res.json()["duplicates"]) == (7, 0), res.text
+
+
+async def test_csv_leaves_out_only_as_many_rows_as_are_saved(client):
+    food = await category_id(client, "Food")
+    await add_transaction(client, food, amount="20", date="2026-08-01", description="Tea")
+    csv_text = "date,amount,type,category,description\n" + "2026-08-01,20,expense,Food,Tea\n" * 2
+
+    body = (await upload(client, csv_text)).json()
+    assert (body["inserted"], body["duplicates"]) == (1, 1)
+    assert (await client.get("/transactions")).json()["total"] == 2
+
+
+async def test_csv_same_file_twice_adds_nothing(client):
+    csv_text = (
+        "date,amount,type,category,description\n"
+        + "2026-08-01,20,expense,Food,Tea\n" * 2
+        + "2026-08-02,35,expense,Food,\n"  # no description
+    )
+    assert (await upload(client, csv_text)).json()["inserted"] == 3
+
+    body = (await upload(client, csv_text)).json()
+    assert (body["inserted"], body["duplicates"]) == (0, 3)
+    assert (await client.get("/transactions")).json()["total"] == 3
+
+
+async def test_csv_import_applies_the_forms_year_limits(client):
+    csv_text = (
+        "date,amount,type\n31/12/1999,5,expense\n01/01/2000,5,expense\n"
+        "31/12/2100,5,expense\n01/01/2101,5,expense\n15/08/1990,5,expense\n"
+    )
+    body = (await upload(client, csv_text)).json()
+    assert (body["inserted"], body["total_parsed"]) == (2, 5)
+    assert [(e["row"], e["field"]) for e in body["errors"]] == [(2, "date"), (5, "date"), (6, "date")]
+    assert body["errors"][0]["message"] == "the year must be between 2000 and 2100"
 
 
 # Budgets
@@ -187,7 +261,11 @@ async def test_export_defuses_formulas(client):
     exported = (await client.get("/import-export/export/csv")).text
     assert "'=HYPERLINK(1)" in exported and "'@sum" in exported and "'+1" in exported
 
-    res = await upload(client, exported, mapping={**MAPPING, "notes": "notes", "payment_method": "payment_method"})
+    res = await upload(
+        client, exported,
+        mapping={**MAPPING, "notes": "notes", "payment_method": "payment_method"},
+        include_duplicates="true",  # the row being re-imported is already there
+    )
     assert res.json()["inserted"] == 1, res.text
     rows = (await client.get("/transactions")).json()["rows"]
     assert {(r["description"], r["notes"], r["payment_method"]) for r in rows} == {("=HYPERLINK(1)", "@sum", "+1")}

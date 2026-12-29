@@ -316,7 +316,9 @@ async def test_insight_wording_is_kept_only_when_the_figures_are(client, decembe
     reworded = f"Heads up! {plain[0]}"
     wrong = "Food is up 50% to ₹5,500.00 from ₹3,900.00."
     calls = fake_ai(monkeypatch, [json.dumps({"sentences": [reworded, wrong]})])
-    assert [i["description"] for i in await insights(client)] == [reworded, plain[1]]
+    phrased = await insights(client)
+    assert [i["description"] for i in phrased] == [reworded, plain[1]]
+    assert [i["ai"] for i in phrased] == [True, False]  # only what the AI wrote
     assert len(calls) == 1
 
 
@@ -326,6 +328,7 @@ async def test_insights_fall_back_to_the_plain_sentences(client, december, monke
     plain = await insights(client)
     fake_ai(monkeypatch, [reply, reply])
     assert await insights(client) == plain
+    assert not any(i["ai"] for i in plain)
 
 
 def test_a_payment_under_a_fifth_of_monthly_spending_is_not_an_insight():

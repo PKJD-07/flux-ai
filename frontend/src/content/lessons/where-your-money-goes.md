@@ -10,7 +10,7 @@ The first step is not to cut anything. It is to look.
 
 ## Track for one month
 
-Write down every payment, or import your bank statement, and give each one a category such as food, transport, bills or shopping. Keep the categories few. If you have thirty of them, you will stop after a week.
+Write down every payment, or import a CSV file with date, amount and type columns, and give each one a category such as food, transport, bills or shopping. Keep the categories few. If you have thirty of them, you will stop after a week.
 
 ## Look for three things
 

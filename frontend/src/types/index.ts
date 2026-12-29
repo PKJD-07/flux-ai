@@ -80,6 +80,7 @@ export interface CompareMonths {
 }
 
 export interface InsightCard {
+  ai: boolean; // false when the app wrote the sentence itself
   type: 'budget_warning' | 'goal' | 'payment' | 'category' | 'savings';
   title: string;
   description: string;

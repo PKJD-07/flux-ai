@@ -164,7 +164,18 @@ async def list_transactions(db, user_id, filters: TransactionFilters):
         ))
     if filters.q:
         # autoescape: a % or _ typed by the user is ordinary text
-        stmt = stmt.where(Transaction.description.icontains(filters.q, autoescape=True))
+        named = select(Category.id).where(
+            Category.user_id == user_id, Category.name.icontains(filters.q, autoescape=True)
+        )
+        # A parent's name also finds its subcategories, like the category filter does
+        in_named = select(Category.id).where(
+            Category.user_id == user_id,
+            or_(Category.id.in_(named), Category.parent_category_id.in_(named)),
+        )
+        stmt = stmt.where(or_(
+            Transaction.description.icontains(filters.q, autoescape=True),
+            Transaction.category_id.in_(in_named),
+        ))
     if filters.type:
         stmt = stmt.where(Transaction.type == filters.type)
     if filters.amount_min is not None:

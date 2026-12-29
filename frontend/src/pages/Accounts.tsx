@@ -108,6 +108,10 @@ function AccountForm({ account, onClose, onSaved }: { account: Account | null; o
           />
           <Field label="On date" type="date" max={todayIST()} value={date} onChange={(e) => setDate(e.target.value)} error={errors.date} />
         </div>
+        <p className="text-sm text-ink-2">
+          This amount already includes everything before this date. Transactions and transfers dated earlier are still
+          recorded, but they don’t change the balance.
+        </p>
         {error && <p role="alert" className="text-sm text-critical">{error}</p>}
         <div className="flex justify-end gap-3 border-t border-line pt-4">
           <Button variant="surface" onClick={onClose}>Cancel</Button>
@@ -134,6 +138,9 @@ function TransferForm({ accounts, onClose, onSaved }: { accounts: Account[]; onC
     run(() => bankApi.transfer({ from_account_id: from, to_account_id: to, amount, date }), onSaved);
   };
 
+  // Their opening balances already count everything before their opening dates
+  const beforeOpening = accounts.filter((a) => (a.id === from || a.id === to) && date && date < a.opening_date);
+
   const options = accounts.map((a) => (
     <option key={a.id} value={a.id}>
       {a.name}
@@ -149,6 +156,11 @@ function TransferForm({ accounts, onClose, onSaved }: { accounts: Account[]; onC
           <Field label="Amount (₹)" type="number" step="0.01" min="0.01" value={amount} onChange={(e) => setAmount(e.target.value)} />
           <Field label="Date" type="date" max={todayIST()} value={date} onChange={(e) => setDate(e.target.value)} />
         </div>
+        {beforeOpening.map((a) => (
+          <p key={a.id} role="status" className="text-sm text-warning">
+            This date is before {a.name}’s opening date ({formatDate(a.opening_date)}), so its balance won’t change.
+          </p>
+        ))}
         <p className="text-sm text-ink-2">A transfer is not counted as income or spending.</p>
         {(problem || error) && <p role="alert" className="text-sm text-critical">{problem || error}</p>}
         <div className="flex justify-end gap-3 border-t border-line pt-4">

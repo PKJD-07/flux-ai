@@ -246,3 +246,6 @@ backups/
 
 # Approved visual design, read-only reference (never commit or ship)
 design-reference/
+
+# Local assistant instructions
+CLAUDE.md

@@ -18,6 +18,7 @@ const FIELDS: { key: FieldKey; label: string; required: boolean }[] = [
 
 interface ImportResult {
   inserted: number;
+  duplicates: number;
   total_parsed: number;
   errors: { row: number; field: string; message: string }[];
 }
@@ -33,6 +34,9 @@ export function CsvImportExport() {
   const [isImporting, setIsImporting] = useState(false);
   const [importError, setImportError] = useState<string | null>(null);
   const [result, setResult] = useState<ImportResult | null>(null);
+  // Set when some rows are already recorded, so the user can choose before importing
+  const [duplicates, setDuplicates] = useState<number | null>(null);
+  const [includeDuplicates, setIncludeDuplicates] = useState(false);
 
   const handleExport = useCallback(async () => {
     setIsExportLoading(true);
@@ -48,6 +52,7 @@ export function CsvImportExport() {
 
   const handleFileSelect = useCallback(async (file: File) => {
     setSelectedFile(file);
+    setDuplicates(null);
     setImportError(null);
     setIsImporting(true);
     try {
@@ -73,7 +78,16 @@ export function CsvImportExport() {
     setIsImporting(true);
     setImportError(null);
     try {
-      const res = await importExportApi.confirmImport(selectedFile, columnMapping);
+      // The first click only counts duplicates. With none, it goes straight on to importing
+      if (duplicates === null) {
+        const { data } = await importExportApi.checkImport(selectedFile, columnMapping);
+        if (data.duplicates > 0) {
+          setDuplicates(data.duplicates);
+          setIncludeDuplicates(false);
+          return;
+        }
+      }
+      const res = await importExportApi.confirmImport(selectedFile, columnMapping, includeDuplicates && duplicates !== null);
       setResult(res.data);
       setImportStage('confirm');
     } catch (err) {
@@ -81,7 +95,7 @@ export function CsvImportExport() {
     } finally {
       setIsImporting(false);
     }
-  }, [selectedFile, columnMapping]);
+  }, [selectedFile, columnMapping, duplicates, includeDuplicates]);
 
   const handleReset = useCallback(() => {
     setSelectedFile(null);
@@ -92,6 +106,7 @@ export function CsvImportExport() {
     setImportStage('file');
     setImportError(null);
     setResult(null);
+    setDuplicates(null);
   }, []);
 
   const goBackToPreview = () => {
@@ -99,7 +114,7 @@ export function CsvImportExport() {
     setImportStage('preview');
   };
 
-  const skipped = result ? result.total_parsed - result.inserted : 0;
+  const skipped = result ? result.total_parsed - result.inserted - result.duplicates : 0;
 
   return (
     <div className="space-y-6">
@@ -146,7 +161,7 @@ export function CsvImportExport() {
           <div className="border-2 border-dashed border-line-em rounded-2xl p-8 text-center">
             <FileText className="w-12 h-12 mx-auto text-muted mb-4" />
             <p className="text-ink-2 mb-2">Choose a CSV file to import</p>
-            <p className="text-sm text-muted mb-4">Supports date, type, amount, category, description, payment_method, notes</p>
+            <p className="text-sm text-muted mb-4">Needs date, amount and type (income or expense) columns. Category, description, payment method and notes are optional.</p>
             <Button variant="surface" onClick={() => document.getElementById('csv-import')?.click()}>
               <Upload className="w-4 h-4 mr-2" />
               Choose file
@@ -222,12 +237,17 @@ export function CsvImportExport() {
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               {FIELDS.map(({ key, label, required }) => (
                 <div key={key}>
-                  <label className="block text-sm font-medium text-ink-2 mb-1">
+                  <label htmlFor={`csv-column-${key}`} className="block text-sm font-medium text-ink-2 mb-1">
                     {label} {required && <span className="text-critical">*</span>}
                   </label>
                   <select
+                    id={`csv-column-${key}`}
                     value={columnMapping[key] || ''}
-                    onChange={(e) => setColumnMapping({ ...columnMapping, [key]: e.target.value })}
+                    disabled={isImporting}
+                    onChange={(e) => {
+                      setColumnMapping({ ...columnMapping, [key]: e.target.value });
+                      setDuplicates(null); // a new mapping needs a new check
+                    }}
                     className="w-full px-3 py-2 border border-line-em rounded-xl bg-surface text-ink">
                     <option value="">-- Select column --</option>
                     {headers.map((h) => (
@@ -237,6 +257,25 @@ export function CsvImportExport() {
                 </div>
               ))}
             </div>
+            {duplicates !== null && (
+              <div role="status" className="rounded-2xl bg-warning-soft p-4 text-sm text-ink">
+                <p>
+                  {duplicates === 1 ? '1 row matches a transaction' : `${duplicates} rows match transactions`} you
+                  already have (same date, amount, type and description). {duplicates === 1 ? 'It' : 'They'} will be
+                  left out unless you choose otherwise.
+                </p>
+                <label className="mt-2 flex cursor-pointer items-center gap-2">
+                  <input
+                    type="checkbox"
+                    checked={includeDuplicates}
+                    disabled={isImporting}
+                    onChange={(e) => setIncludeDuplicates(e.target.checked)}
+                    className="h-4 w-4 accent-[var(--flux-accent)]"
+                  />
+                  Include {duplicates === 1 ? 'it' : 'them'} anyway
+                </label>
+              </div>
+            )}
             <div className="flex justify-end gap-2">
               <Button variant="ghost" onClick={goBackToPreview}>
                 <ChevronLeft className="w-4 h-4 mr-1" />
@@ -272,6 +311,7 @@ export function CsvImportExport() {
             </h4>
             <p className="text-ink-2 mb-6">
               {result?.inserted} of {result?.total_parsed} rows imported
+              {result && result.duplicates > 0 && `, ${result.duplicates} left out as duplicates`}
               {skipped > 0 && `, ${skipped} skipped`}
             </p>
             {result && result.errors.length > 0 && (
