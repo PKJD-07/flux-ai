@@ -1028,6 +1028,7 @@
   },
   "/ai/insights": [
    {
+    "ai": false,
     "type": "budget_warning",
     "title": "Budget exceeded: Entertainment",
     "description": "You've spent 120.0% of your ₹1,000 Entertainment budget for December 2026.",
@@ -1041,6 +1042,7 @@
     }
    },
    {
+    "ai": false,
     "type": "budget_warning",
     "title": "Budget near limit: Food",
     "description": "You've spent 91.6% of your ₹6,000 Food budget for December 2026.",
@@ -1054,6 +1056,7 @@
     }
    },
    {
+    "ai": false,
     "type": "goal",
     "title": "Goal behind: New laptop",
     "description": "Your New laptop goal is behind: it needs ₹6,285.72 a month, and you plan ₹5,000.",
@@ -1065,6 +1068,7 @@
     }
    },
    {
+    "ai": false,
     "type": "payment",
     "title": "Payment coming up: Housing",
     "description": "A repeating Housing payment of ₹12,000 is due on 3 January 2027.",
@@ -1076,6 +1080,7 @@
     }
    },
    {
+    "ai": false,
     "type": "category",
     "title": "Spending up: Food",
     "description": "Food spending in December 2026 is ₹5,500, up 41.0% from ₹3,900 the month before.",
@@ -1087,6 +1092,7 @@
     }
    },
    {
+    "ai": false,
     "type": "category",
     "title": "Spending up: Entertainment",
     "description": "Entertainment spending in December 2026 is ₹1,200, up 100.0% from ₹600 the month before.",
@@ -1098,6 +1104,7 @@
     }
    },
    {
+    "ai": false,
     "type": "savings",
     "title": "Savings rate up",
     "description": "Your savings rate rose from 53.0% in October 2026 to 62.1% in November 2026.",

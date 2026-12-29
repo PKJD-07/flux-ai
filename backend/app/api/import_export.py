@@ -10,7 +10,7 @@ from sqlalchemy import select
 from app.api.deps import get_current_user_id, get_db
 from app.schemas.common import UUIDStr
 from app.services.csv_export import export_transactions_csv
-from app.services.csv_import import preview_csv, parse_csv_rows, import_csv
+from app.services.csv_import import preview_csv, parse_csv_rows, import_csv, find_duplicates
 from app.services.transactions import TransactionFilters
 from app.models.category import Category
 
@@ -87,13 +87,8 @@ async def import_preview(
     return preview
 
 
-@router.post("/import/csv/confirm")
-async def import_confirm(
-    file: UploadFile = File(...),
-    mapping: str = Form(...),
-    user_id: str = Depends(get_current_user_id),
-    db: AsyncSession = Depends(get_db, scope="function"),
-):
+async def _parse_upload(file: UploadFile, mapping: str) -> tuple[dict, list[dict]]:
+    """The parsed file, and the rows of it that can be imported."""
     # Parse mapping JSON
     try:
         mapping_dict = json.loads(mapping)
@@ -111,7 +106,37 @@ async def import_confirm(
     # Rows with errors hold placeholder values (today's date, zero), so skip them
     bad_rows = {e["row"] for e in parsed["errors"]}
     good_rows = [row for row in parsed["rows"] if row["row"] not in bad_rows]
+    return parsed, good_rows
 
-    inserted = await import_csv(db, user_id, good_rows)
 
-    return {"inserted": inserted, "total_parsed": len(parsed["rows"]), "errors": parsed["errors"]}
+@router.post("/import/csv/check")
+async def import_check(
+    file: UploadFile = File(...),
+    mapping: str = Form(...),
+    user_id: str = Depends(get_current_user_id),
+    db: AsyncSession = Depends(get_db, scope="function"),
+):
+    """Count the rows already recorded, before anything is saved."""
+    _, good_rows = await _parse_upload(file, mapping)
+    return {"duplicates": len(await find_duplicates(db, user_id, good_rows))}
+
+
+@router.post("/import/csv/confirm")
+async def import_confirm(
+    file: UploadFile = File(...),
+    mapping: str = Form(...),
+    include_duplicates: bool = Form(False),
+    user_id: str = Depends(get_current_user_id),
+    db: AsyncSession = Depends(get_db, scope="function"),
+):
+    parsed, good_rows = await _parse_upload(file, mapping)
+
+    left_out = set() if include_duplicates else await find_duplicates(db, user_id, good_rows)
+    inserted = await import_csv(db, user_id, [row for row in good_rows if row["row"] not in left_out])
+
+    return {
+        "inserted": inserted,
+        "duplicates": len(left_out),
+        "total_parsed": len(parsed["rows"]),
+        "errors": parsed["errors"],
+    }

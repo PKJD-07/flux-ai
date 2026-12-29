@@ -48,8 +48,8 @@ export function TransactionFilters(props: TransactionFiltersProps) {
         value={props.search}
         onChange={(e) => props.onSearch(e.target.value)}
         maxLength={100}
-        placeholder="Search by description…"
-        aria-label="Search by description"
+        placeholder="Search by description or category…"
+        aria-label="Search by description or category"
         className={`${controlClass} max-w-sm`}
       />
 

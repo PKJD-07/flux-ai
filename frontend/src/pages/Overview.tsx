@@ -237,10 +237,11 @@ function Goals({ goals }: { goals: OverviewData['goals'] }) {
 function OverviewContent({ month, year, onAdd, version }: { month: number; year: number; onAdd: () => void; version: number }) {
   // version changes after a new transaction is saved, to load the figures again
   const load = useCallback(() => dashboardApi.overview(month, year), [month, year, version]);
-  const { data, error, reload } = useLoad(load);
+  const { data, error, stale, reload } = useLoad(load);
 
   if (error) return <ErrorState message={error} onRetry={reload} />;
-  if (!data) {
+  // After the first save, the old answer still says there is nothing
+  if (!data || (stale && !data.has_transactions)) {
     return (
       <div className="space-y-4" role="status" aria-label="Loading">
         <Skeleton className="h-36 w-full" />

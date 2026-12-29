@@ -65,6 +65,10 @@ export function Privacy() {
             </ul>
           </section>
         ))}
+        <p>
+          Questions, problems or data requests:{' '}
+          <a href="mailto:flux.ai.help@gmail.com" className="underline">flux.ai.help@gmail.com</a>
+        </p>
         <p className="text-sm">
           <Link to="/terms" className="underline">Terms</Link>
           {' · '}

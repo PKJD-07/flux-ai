@@ -200,7 +200,7 @@ export function AppShell() {
 
         {isDemo && (
           <p className="flex flex-wrap items-center justify-center gap-x-4 gap-y-1 border-b border-line bg-surface-el px-4 py-2 text-center text-sm text-ink">
-            <span>Demo · Sample data · Read-only</span>
+            <span>Demo · Sample data, December 2026 · Read-only</span>
             {/* Plain links, so leaving the demo loads the page afresh */}
             <a href="/signin" className="font-semibold text-accent underline">Sign in with Google</a>
             <a href="/" className="text-ink-2 underline">Leave the demo</a>

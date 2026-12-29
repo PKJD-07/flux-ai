@@ -1,4 +1,4 @@
-import { useCallback } from 'react';
+import { useCallback, useState } from 'react';
 import { FirstTransaction } from '../components/transactions/FirstTransaction';
 import { BigAmount } from '../components/ui/BigAmount';
 import { EmptyState } from '../components/ui/EmptyState';
@@ -10,7 +10,7 @@ import { captionClass, PageSkeleton, Panel } from '../components/ui/Panel';
 import { useLoad } from '../hooks/useLoad';
 import { dashboardApi } from '../services/api';
 import { useAppStore } from '../store/useAppStore';
-import { formatINR, formatPercent, monthLabel } from '../utils/format';
+import { formatINR, formatPercent, isBefore, monthLabel, NO_DATA } from '../utils/format';
 
 function signed(value: string): string {
   return `${Number(value) > 0 ? '+' : ''}${formatINR(value)}`;
@@ -31,16 +31,19 @@ function Stat({ label, value, color }: { label: string; value: string; color: st
 
 function CashFlowContent({ month, year }: { month: number; year: number }) {
   const setPeriod = useAppStore((s) => s.setPeriod);
-  const load = useCallback(() => dashboardApi.cashFlow(month, year), [month, year]);
-  const { data, error, reload } = useLoad(load);
+  // Changes after the first save, to load the figures again
+  const [version, setVersion] = useState(0);
+  const load = useCallback(() => dashboardApi.cashFlow(month, year), [month, year, version]);
+  const { data, error, stale, reload } = useLoad(load);
 
   if (error) return <ErrorState message={error} onRetry={reload} />;
-  if (!data) return <PageSkeleton />;
+  // After the first save, the old answer still says there is nothing
+  if (!data || (stale && !data.has_transactions)) return <PageSkeleton />;
   if (!data.has_transactions) {
     return (
       <FirstTransaction
         message="Money coming in and going out appears here once you record it."
-        onSaved={(m, y) => (m === month && y === year ? reload() : setPeriod(m, y))}
+        onSaved={(m, y) => (m === month && y === year ? setVersion((n) => n + 1) : setPeriod(m, y))}
       />
     );
   }
@@ -113,10 +116,16 @@ function CashFlowContent({ month, year }: { month: number; year: number }) {
               {data.months.map((m) => (
                 <tr role="row" key={`${m.year}-${m.month}`} className="max-sm:block max-sm:py-2">
                   <th role="rowheader" scope="row" className="py-2.5 pr-3 text-left font-normal text-ink max-sm:block max-sm:py-1">{monthLabel(m.month, m.year)}</th>
-                  <td role="cell" data-label="Income" className="px-3 text-income max-sm:flex max-sm:justify-between max-sm:px-0 max-sm:py-0.5 max-sm:before:text-muted max-sm:before:content-[attr(data-label)]">{formatINR(m.income)}</td>
-                  <td role="cell" data-label="Expenses" className="px-3 text-expense max-sm:flex max-sm:justify-between max-sm:px-0 max-sm:py-0.5 max-sm:before:text-muted max-sm:before:content-[attr(data-label)]">{formatINR(m.expenses)}</td>
-                  <td role="cell" data-label="Net" className={`px-3 ${netColor(m.net)} max-sm:flex max-sm:justify-between max-sm:px-0 max-sm:py-0.5 max-sm:before:text-muted max-sm:before:content-[attr(data-label)]`}>{signed(m.net)}</td>
-                  <td role="cell" data-label="Savings rate" className="pl-3 text-ink-2 max-sm:flex max-sm:justify-between max-sm:px-0 max-sm:py-0.5 max-sm:before:text-muted max-sm:before:content-[attr(data-label)]">{m.savings_rate === null ? '—' : formatPercent(m.savings_rate)}</td>
+                  {isBefore(m, data.first_date) ? (
+                    <td role="cell" colSpan={4} className="px-3 text-center text-muted max-sm:block max-sm:px-0 max-sm:py-0.5 max-sm:text-left">{NO_DATA}</td>
+                  ) : (
+                    <>
+                      <td role="cell" data-label="Income" className="px-3 text-income max-sm:flex max-sm:justify-between max-sm:px-0 max-sm:py-0.5 max-sm:before:text-muted max-sm:before:content-[attr(data-label)]">{formatINR(m.income)}</td>
+                      <td role="cell" data-label="Expenses" className="px-3 text-expense max-sm:flex max-sm:justify-between max-sm:px-0 max-sm:py-0.5 max-sm:before:text-muted max-sm:before:content-[attr(data-label)]">{formatINR(m.expenses)}</td>
+                      <td role="cell" data-label="Net" className={`px-3 ${netColor(m.net)} max-sm:flex max-sm:justify-between max-sm:px-0 max-sm:py-0.5 max-sm:before:text-muted max-sm:before:content-[attr(data-label)]`}>{signed(m.net)}</td>
+                      <td role="cell" data-label="Savings rate" className="pl-3 text-ink-2 max-sm:flex max-sm:justify-between max-sm:px-0 max-sm:py-0.5 max-sm:before:text-muted max-sm:before:content-[attr(data-label)]">{m.savings_rate === null ? '—' : formatPercent(m.savings_rate)}</td>
+                    </>
+                  )}
                 </tr>
               ))}
             </tbody>

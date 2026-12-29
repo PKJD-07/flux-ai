@@ -1,8 +1,9 @@
 # Flux AI
 
 A personal finance web app for people in India. Record what you earn and spend in rupees, set
-budgets and goals, and ask questions about your own figures. The app does all the maths; the AI
-only explains it, and an answer containing a figure the app did not give it is thrown away.
+budgets and goals, and ask questions about your own figures. The app does the maths and the AI
+explains it. Amounts and percentages in AI answers are checked against your data, but an AI answer
+can still be wrong.
 
 There is a read-only demo at `/demo` that needs no account.
 
@@ -24,7 +25,7 @@ The screenshots show sample data.
 - **Pages:** overview, income, expenses, cash flow, savings, and short money lessons
 - **Ask Flux:** questions about your figures, with plain answers written by the app when there is
   no AI key or the AI is unavailable
-- **Your data:** CSV import and export, download everything, delete your account
+- **Your data:** import a CSV file (it needs date, amount and type columns), CSV export, download everything, delete your account
 - Sign in with Google. You must be 18 or older
 
 ## Run it on your computer
@@ -172,7 +173,7 @@ While running locally, the full list with shapes is at http://localhost:8000/doc
 | Accounts | `GET`, `POST /accounts`; `PATCH`, `DELETE /accounts/{id}`; `GET`, `POST /transfers`; `DELETE /transfers/{id}` |
 | Goals | `GET`, `POST /goals`; `PATCH`, `DELETE /goals/{id}`; `GET`, `POST /goals/{id}/contributions` |
 | AI | `POST /ai/ask`, `GET /ai/insights`, `GET /ai/suggestions` |
-| CSV | `GET /import-export/export/csv`; `POST /import-export/import/csv/preview`, `/confirm` |
+| CSV | `GET /import-export/export/csv`; `POST /import-export/import/csv/preview`, `/check`, `/confirm` |
 | Your data | `GET /account/export`, `DELETE /account` |
 | Lessons | `GET`, `POST /learn/done` |
 

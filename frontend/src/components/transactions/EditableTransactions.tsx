@@ -88,7 +88,7 @@ export function EditableTransactions({ filters, pageSize, paged = false, categor
                 // One at a time, so typed changes are never thrown away
                 disabled={editingId !== null}
                 onClick={() => setEditingId(tx.id)}
-                aria-label={`Edit ${tx.description || 'transaction'}, ${formatINRExact(tx.amount)}, ${formatDate(tx.date)}`}
+                aria-label={`Edit ${tx.description || categoryNames[tx.category_id] || 'transaction'}, ${formatINRExact(tx.amount)}, ${formatDate(tx.date)}`}
               >
                 <span className="min-w-0">
                   <span className="block break-words text-sm text-ink">{tx.description || categoryNames[tx.category_id]}</span>

@@ -27,12 +27,22 @@ const TABS: { key: Tab; label: string }[] = [
 
 function BudgetsContent({ month, year }: { month: number; year: number }) {
   const setPeriod = useAppStore((s) => s.setPeriod);
+  // Changes after the first save, to load the figures again
+  const [version, setVersion] = useState(0);
   const highlightId = (useLocation().state as { budgetId?: string } | null)?.budgetId;
   // The overview answer already has this month's budgets, and whether the user is new
-  const load = useCallback(() => dashboardApi.overview(month, year), [month, year]);
-  const { data, error, reload } = useLoad(load);
+  const load = useCallback(() => dashboardApi.overview(month, year), [month, year, version]);
+  const { data, error, stale, reload } = useLoad(load);
   const loadCategories = useCallback(() => categoryApi.list(true), []);
   const categories = useLoad(loadCategories).data ?? [];
+  const loadPrevious = useCallback(
+    () => budgetApi.list(month === 1 ? 12 : month - 1, month === 1 ? year - 1 : year),
+    [month, year],
+  );
+  // A budget on a deleted category is not copied
+  const canCopy = (useLoad(loadPrevious).data ?? []).some((b) =>
+    categories.some((c) => c.id === b.category_id && !c.deleted_at),
+  );
 
   const [tab, setTab] = useState<Tab>('all');
   const [formOpen, setFormOpen] = useState(false);
@@ -89,12 +99,13 @@ function BudgetsContent({ month, year }: { month: number; year: number }) {
   };
 
   if (error) return <ErrorState message={error} onRetry={reload} />;
-  if (!data) return <PageSkeleton />;
+  // After the first save, the old answer still says there is nothing
+  if (!data || (stale && !data.has_transactions)) return <PageSkeleton />;
   if (!data.has_transactions && data.budgets.length === 0) {
     return (
       <FirstTransaction
         message="Record some spending first, then set a monthly limit for each category."
-        onSaved={(m, y) => (m === month && y === year ? reload() : setPeriod(m, y))}
+        onSaved={(m, y) => (m === month && y === year ? setVersion((n) => n + 1) : setPeriod(m, y))}
       />
     );
   }
@@ -113,9 +124,11 @@ function BudgetsContent({ month, year }: { month: number; year: number }) {
           <span className="text-critical">{count('over')} exceeded</span>
         </p>
         <div className="flex flex-wrap gap-2">
-          <Button variant="surface" onClick={copy} loading={copying}>
-            Copy last month's budgets
-          </Button>
+          {canCopy && (
+            <Button variant="surface" onClick={copy} loading={copying}>
+              Copy last month's budgets
+            </Button>
+          )}
           <Button onClick={() => openForm(null)}>Add budget</Button>
         </div>
       </div>
@@ -129,7 +142,7 @@ function BudgetsContent({ month, year }: { month: number; year: number }) {
       {data.budgets.length === 0 ? (
         <EmptyState
           title={`No budgets for ${monthLabel(month, year)}`}
-          message="Add a limit for a category, or copy last month's."
+          message={canCopy ? "Add a limit for a category, or copy last month's." : 'Add a limit for a category.'}
         />
       ) : (
         <>

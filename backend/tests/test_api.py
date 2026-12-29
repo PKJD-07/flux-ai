@@ -149,7 +149,9 @@ async def test_csv_export_can_be_imported_again(client):
     assert preview["mapping"]["notes"] == "notes"
 
     res = await client.post(
-        "/import-export/import/csv/confirm", files=upload, data={"mapping": json.dumps(preview["mapping"])}
+        "/import-export/import/csv/confirm",
+        files=upload,
+        data={"mapping": json.dumps(preview["mapping"]), "include_duplicates": "true"},
     )
     assert res.json()["inserted"] == 51, res.text
     rows = (await client.get("/transactions?page_size=200")).json()["rows"]

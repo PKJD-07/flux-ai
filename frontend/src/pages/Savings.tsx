@@ -148,17 +148,20 @@ function SavingsGoals() {
 
 function SavingsContent({ month, year }: { month: number; year: number }) {
   const setPeriod = useAppStore((s) => s.setPeriod);
-  const load = useCallback(() => dashboardApi.cashFlow(month, year), [month, year]);
-  const { data, error, reload } = useLoad(load);
+  // Changes after the first save, to load the figures again
+  const [version, setVersion] = useState(0);
+  const load = useCallback(() => dashboardApi.cashFlow(month, year), [month, year, version]);
+  const { data, error, stale, reload } = useLoad(load);
 
   if (error) return <ErrorState message={error} onRetry={reload} />;
-  if (!data) return <PageSkeleton />;
+  // After the first save, the old answer still says there is nothing
+  if (!data || (stale && !data.has_transactions)) return <PageSkeleton />;
   if (!data.has_transactions) {
     return (
       <div className="space-y-5">
         <FirstTransaction
           message="Savings are what is left of your income after your expenses."
-          onSaved={(m, y) => (m === month && y === year ? reload() : setPeriod(m, y))}
+          onSaved={(m, y) => (m === month && y === year ? setVersion((n) => n + 1) : setPeriod(m, y))}
         />
         <SavingsGoals />
       </div>

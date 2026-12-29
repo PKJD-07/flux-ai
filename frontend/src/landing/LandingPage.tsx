@@ -69,7 +69,7 @@ export function LandingPage() {
             Your money.
           </h1>
           <p className="mt-6 max-w-xl text-lg leading-relaxed text-ink-2 sm:text-xl">
-            Record what you earn and spend, or import your bank's CSV. See where it goes and what you can still save.
+            Record what you earn and spend, or import a CSV file with date, amount and type columns. See where it goes and what you can still save.
           </p>
           <Actions className="mt-8 justify-center" />
           <p className="mt-4 text-xs text-muted">The demo is read-only sample data and needs no account. Signing up is for ages 18 and over.</p>

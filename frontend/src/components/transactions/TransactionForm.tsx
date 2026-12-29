@@ -3,7 +3,7 @@ import { Modal } from '../ui/Modal';
 import { Button } from '../ui/Button';
 import { controlClass, Field, FieldShell } from '../ui/Field';
 import { Select } from '../ui/Select';
-import { todayIST } from '../../utils/format';
+import { formatDate, todayIST } from '../../utils/format';
 import { bankApi, categoryApi } from '../../services/api';
 import type { Account, Category, Transaction } from '../../types';
 
@@ -133,9 +133,6 @@ export function TransactionForm({
     if (!formData.category_id) {
       newErrors.category_id = 'Category is required';
     }
-    if (!formData.description.trim()) {
-      newErrors.description = 'Description is required';
-    }
     if (!formData.date) {
       newErrors.date = 'Date is required';
     } else if (!/^(20\d\d|2100)-/.test(formData.date)) {
@@ -152,7 +149,7 @@ export function TransactionForm({
     e.preventDefault();
     if (!validate()) return;
     const { date, is_recurring, recurring_frequency, account_id, ...rest } = formData;
-    const fields = { ...rest, account_id: account_id || null };
+    const fields = { ...rest, description: rest.description.trim(), account_id: account_id || null };
     const frequency = is_recurring ? recurring_frequency : null;
     if (isSeries) {
       await onSubmit({ ...fields, recurring_frequency: frequency });
@@ -165,6 +162,10 @@ export function TransactionForm({
 
   // A saved recurring transaction is managed from Settings
   const partOfSeries = !isSeries && Boolean(initialData?.is_recurring);
+
+  // Its opening balance already counts everything before the opening date
+  const account = accounts.find((a) => a.id === formData.account_id);
+  const beforeOpening = !isSeries && account && formData.date && formData.date < account.opening_date ? account : null;
 
   const activeCategories = localCategories.filter(
     (c) => c.kind === formData.type && (!c.deleted_at || c.id === initialData?.category_id)
@@ -249,8 +250,7 @@ export function TransactionForm({
         )}
 
         <Field
-          label="Description"
-          required
+          label="Description (optional)"
           maxLength={500}
           value={formData.description}
           onChange={(e) => setFormData({ ...formData, description: e.target.value })}
@@ -279,6 +279,14 @@ export function TransactionForm({
             placeholder="Cash, Card, UPI…"
           />
         </div>
+
+        {beforeOpening && (
+          <p role="status" className="text-sm text-warning">
+            This date is before {beforeOpening.name}’s opening date ({formatDate(beforeOpening.opening_date)}), so{' '}
+            {/* Moving a saved one back before that date does change the balance */}
+            {initialData ? 'it isn’t counted in that account’s balance.' : 'its balance won’t change.'}
+          </p>
+        )}
 
         <FieldShell id="transaction-notes" label="Notes">
           <textarea

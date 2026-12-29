@@ -1,6 +1,7 @@
 import csv
 import io
 import re
+from collections import Counter
 from datetime import date, datetime
 from decimal import Decimal, InvalidOperation
 from typing import Optional
@@ -9,6 +10,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models.category import Category
 from app.models.transaction import Transaction
+from app.schemas.transaction import _check_year
 from app.services.csv_export import undo_defuse
 from app import dates
 
@@ -108,7 +110,7 @@ async def parse_csv_rows(contents: str, mapping: dict) -> dict:
 
         # Parse date
         try:
-            row_data["date"] = parse_date(_cell(row, mapping, "date"))
+            row_data["date"] = _check_year(parse_date(_cell(row, mapping, "date")))  # same limits as the form
         except ValueError as e:
             row_errors.append({"row": row_num, "field": "date", "message": str(e)})
             row_data["date"] = dates.today_ist()
@@ -148,6 +150,37 @@ async def parse_csv_rows(contents: str, mapping: dict) -> dict:
         errors.extend(row_errors)
 
     return {"rows": parsed, "errors": errors}
+
+
+def _same_entry(day: date, amount: Decimal, kind: str, description: Optional[str]) -> tuple:
+    return (day, amount, kind, (description or "").strip())
+
+
+async def find_duplicates(db: AsyncSession, user_id: str, rows: list[dict]) -> set[int]:
+    """Numbers of the rows that match a transaction the user already has.
+
+    Each saved transaction matches one row, so only as many rows as are saved count.
+    """
+    if not rows:
+        return set()
+    days = [row["date"] for row in rows]
+    saved = await db.execute(
+        select(Transaction.date, Transaction.amount, Transaction.type, Transaction.description)
+        .where(
+            Transaction.user_id == user_id,
+            Transaction.deleted_at.is_(None),
+            # A range, because one value per date could pass the database's parameter limit
+            Transaction.date.between(min(days), max(days)),
+        )
+    )
+    unmatched = Counter(_same_entry(*entry) for entry in saved.all())
+    duplicates = set()
+    for row in rows:
+        key = _same_entry(row["date"], row["amount"], row["type"], row["description"])
+        if unmatched[key]:
+            unmatched[key] -= 1
+            duplicates.add(row["row"])
+    return duplicates
 
 
 # Where a row goes when its category name matches nothing
